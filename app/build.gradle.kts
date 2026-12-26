@@ -17,6 +17,7 @@ android {
         versionName = "1.0.0"
 
         resourceConfigurations += listOf("en", "hi")
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     buildTypes {
