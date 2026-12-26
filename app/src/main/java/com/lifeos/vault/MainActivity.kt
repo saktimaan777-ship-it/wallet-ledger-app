@@ -127,7 +127,7 @@ class MainActivity : FragmentActivity() {
                     if (fastSnap.appLockEnabled && !isUnlocked) {
                         AppLockHelper.authenticate(
                             activity = this@MainActivity,
-                            title = "LifeOS Vault Locked",
+                            title = "Wallet Ledger Locked",
                             subtitle = "Use Fingerprint, Face, or Device PIN/Password",
                             onSuccess = { isUnlocked = true },
                             onFailure = { err -> authError = err }
@@ -141,7 +141,7 @@ class MainActivity : FragmentActivity() {
                         onRetryUnlock = {
                             AppLockHelper.authenticate(
                                 activity = this@MainActivity,
-                                title = "LifeOS Vault Locked",
+                                title = "Wallet Ledger Locked",
                                 subtitle = "Use Fingerprint, Face, or Device PIN/Password",
                                 onSuccess = {
                                     authError = null
@@ -219,7 +219,7 @@ private fun AppLockGateScreen(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "LifeOS Vault Locked",
+                text = "Wallet Ledger Locked",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -284,9 +284,11 @@ private fun LifeOsMainShell(
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     LaunchedEffect(Unit) {
         delay(1000L)
-        ttsEngine = TextToSpeech(context.applicationContext) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                ttsEngine?.language = Locale.getDefault()
+        runCatching {
+            ttsEngine = TextToSpeech(context.applicationContext) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    runCatching { ttsEngine?.language = Locale.getDefault() }
+                }
             }
         }
     }
@@ -376,7 +378,7 @@ private fun LifeOsMainShell(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = "LifeOS Vault",
+                            text = "Wallet Ledger",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
