@@ -105,7 +105,6 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
 
     implementation(libs.mlkit.text.recognition)
-    implementation(libs.mlkit.digital.ink)
     implementation(libs.kotlinx.coroutines.android)
 }
 
