@@ -110,5 +110,5 @@ dependencies {
 }
 
 base {
-    archivesName.set("SafeLedger-v1.0.0")
+    archivesName.set("Wallet-Ledger-v1.0.0")
 }
