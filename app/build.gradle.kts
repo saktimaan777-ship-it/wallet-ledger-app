@@ -99,11 +99,11 @@ dependencies {
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.credentials)
-    implementation(libs.androidx.credentials.play-services)
+    implementation(libs.androidx.credentials.play.services)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.profileinstaller)
 
     implementation(libs.mlkit.text.recognition)
-    implementation(libs.mlkit.digital-ink)
+    implementation(libs.mlkit.digital.ink)
     implementation(libs.kotlinx.coroutines.android)
 }
