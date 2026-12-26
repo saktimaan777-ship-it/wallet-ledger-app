@@ -34,7 +34,6 @@ android {
                 "proguard-rules.pro"
             )
             signingConfig = signingConfigs.getByName("debug")
-            base.archivesName.set("SafeLedger-v1.0.0")
         }
     }
 
@@ -108,4 +107,8 @@ dependencies {
     implementation(libs.mlkit.text.recognition)
     implementation(libs.mlkit.digital.ink)
     implementation(libs.kotlinx.coroutines.android)
+}
+
+base {
+    archivesName.set("SafeLedger-v1.0.0")
 }
