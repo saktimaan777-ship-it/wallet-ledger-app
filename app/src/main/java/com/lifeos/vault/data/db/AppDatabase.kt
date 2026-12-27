@@ -33,9 +33,9 @@ abstract class AppDatabase : RoomDatabase() {
                 .addCallback(object : Callback() {
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         super.onOpen(db)
-                        db.execSQL("PRAGMA synchronous = NORMAL;")
-                        db.execSQL("PRAGMA temp_store = MEMORY;")
-                        db.execSQL("PRAGMA mmap_size = 268435456;")
+                        runCatching { db.query("PRAGMA synchronous = NORMAL;").close() }
+                        runCatching { db.query("PRAGMA temp_store = MEMORY;").close() }
+                        runCatching { db.query("PRAGMA mmap_size = 268435456;").close() }
                     }
                 })
                 .build()

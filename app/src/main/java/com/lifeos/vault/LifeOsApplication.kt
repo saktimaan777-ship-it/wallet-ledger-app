@@ -2,6 +2,7 @@ package com.lifeos.vault
 
 import android.app.Application
 import com.lifeos.vault.di.AppContainer
+import java.io.File
 
 class LifeOsApplication : Application() {
 
@@ -10,7 +11,13 @@ class LifeOsApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // Near-zero work on Main Thread: instantiate lazy DI container and kick off async IO warmup
+        val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                File(filesDir, "last_crash.txt").writeText(throwable.stackTraceToString())
+            }
+            prevHandler?.uncaughtException(thread, throwable)
+        }
         container = AppContainer(this)
         container.preWarmAsync()
     }
