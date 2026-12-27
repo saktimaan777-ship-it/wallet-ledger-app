@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,6 +92,14 @@ fun SettingsMainScreen(
     var infoDialogTitle by remember { mutableStateOf<String?>(null) }
     var infoDialogBody by remember { mutableStateOf("") }
 
+    BackHandler(enabled = showResetConfirm || showExportDialog || infoDialogTitle != null) {
+        when {
+            infoDialogTitle != null -> infoDialogTitle = null
+            showExportDialog -> showExportDialog = false
+            showResetConfirm -> showResetConfirm = false
+        }
+    }
+
     Scaffold(
         containerColor = BgDark,
         topBar = {
@@ -100,9 +109,6 @@ fun SettingsMainScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text("Settings", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                IconButton(onClick = onOpenLanguagePicker) {
-                    Icon(Icons.Default.Info, "Language", tint = EmeraldPrimary)
-                }
             }
         },
         bottomBar = bottomBar

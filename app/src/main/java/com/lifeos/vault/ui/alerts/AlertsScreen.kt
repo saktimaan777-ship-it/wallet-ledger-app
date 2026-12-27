@@ -141,9 +141,6 @@ fun AlertsScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("Alerts", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Default.Settings, "Alert Settings", tint = TextSecondary)
-            }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
