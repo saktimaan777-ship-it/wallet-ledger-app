@@ -75,18 +75,26 @@
             android:theme="@style/Theme.LifeOS.LockScreen"
             android:turnScreenOn="true" />
 
-        <!-- PHASE5_SERVICE
         <service
             android:name=".service.NotificationGatekeeperService"
             android:exported="true"
-            android:label="@string/notification_listener_label"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-            android:process=":filter_guard">
+            android:label="Wallet Ledger Smart UPI/SMS Parser"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
-        -->
+
+        <service
+            android:name=".service.QuickCaptureTileService"
+            android:exported="true"
+            android:icon="@android:drawable/ic_btn_speak_now"
+            android:label="Voice Ledger"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

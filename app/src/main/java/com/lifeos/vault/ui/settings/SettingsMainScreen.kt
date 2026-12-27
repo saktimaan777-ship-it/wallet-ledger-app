@@ -35,7 +35,7 @@ val TextPrimary = Color(0xFFF3F4F6)
 val TextSecondary = Color(0xFF9CA3AF)
 val DangerRed = Color(0xFFF87171)
 
-enum class SettingsRoute { MAIN, WALLETS_ACCOUNTS, WHATSAPP_ALERTS, INCOME_SALARY, CASH_WALLET, THEME_CHART, CATEGORIES, LANGUAGE_PICKER }
+enum class SettingsRoute { MAIN, WALLETS_ACCOUNTS, WHATSAPP_ALERTS, INCOME_SALARY, CASH_WALLET, THEME_CHART, CATEGORIES, LANGUAGE_PICKER, LOCK_SCREEN_VOICE }
 
 @Composable
 fun SettingsFlowHost(
@@ -88,6 +88,7 @@ fun SettingsFlowHost(
             onOpenCategories = { currentRoute = SettingsRoute.CATEGORIES },
             onOpenIncomePage = { currentRoute = SettingsRoute.INCOME_SALARY },
             onOpenCashPage = { currentRoute = SettingsRoute.CASH_WALLET },
+            onOpenLockScreenVoice = { currentRoute = SettingsRoute.LOCK_SCREEN_VOICE },
             onOpenWhatsAppTriggers = { currentRoute = SettingsRoute.WHATSAPP_ALERTS },
             bottomBar = bottomBar
         )
@@ -112,6 +113,10 @@ fun SettingsFlowHost(
             onSelectLanguage = { onOpenLanguagePicker() },
             bottomBar = bottomBar
         )
+        SettingsRoute.LOCK_SCREEN_VOICE -> LockScreenVoiceControlScreen(
+            onBack = { currentRoute = SettingsRoute.MAIN },
+            bottomBar = bottomBar
+        )
     }
 }
 
@@ -130,6 +135,7 @@ fun SettingsMainScreen(
     onOpenCategories: () -> Unit = {},
     onOpenIncomePage: () -> Unit = {},
     onOpenCashPage: () -> Unit = {},
+    onOpenLockScreenVoice: () -> Unit = {},
     bottomBar: @Composable () -> Unit
 ) {
     var galleryCleanupOn by remember { mutableStateOf(true) }
@@ -274,7 +280,7 @@ fun SettingsMainScreen(
                     HorizontalDivider(color = CardBorder)
                     SettingsToggleRow(Icons.Default.Email, "Zero-Server SMS & UPI Parser", "Locally auto-log bank, UPI, and debit notifications", smsParserOn) { smsParserOn = it }
                     HorizontalDivider(color = CardBorder)
-                    SettingsNavRow(Icons.Default.Call, "Lock-Screen Voice Logger", "Hands-free voice entries from lock screen") { }
+                    SettingsNavRow(Icons.Default.Call, "Lock-Screen Voice Locker", "Quick Settings tile, lock-screen capture & voice logs", onClick = onOpenLockScreenVoice)
                 }
             }
             item {
@@ -827,6 +833,201 @@ fun FiftyLanguageSettingsScreen(
                                     Text("RTL", color = EmeraldPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+fun LockScreenVoiceControlScreen(
+    onBack: () -> Unit,
+    bottomBar: @Composable () -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("lifeos_lock_voice_prefs", android.content.Context.MODE_PRIVATE) }
+    var tileEnabled by remember { mutableStateOf(prefs.getBoolean("qs_tile_enabled", true)) }
+    var lockNotifEnabled by remember { mutableStateOf(prefs.getBoolean("lock_notif_enabled", false)) }
+
+    val dao = remember { com.lifeos.vault.data.db.AppDatabase.create(context).lifeOsDao() }
+    val allRecords by dao.observeRecentRecords(150).collectAsState(initial = emptyList())
+    val voiceEntries = remember(allRecords) {
+        allRecords.filter {
+            it.metadataJson.contains("VOICE", ignoreCase = true) || !it.encryptedVoiceProofPath.isNullOrBlank()
+        }
+    }
+
+    fun updateLockScreenNotification(show: Boolean) {
+        val nm = context.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        if (!show) {
+            nm.cancel(7721)
+            return
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(
+                android.app.NotificationChannel(
+                    "lifeos_lock_voice",
+                    "Lock-Screen Voice Capture",
+                    android.app.NotificationManager.IMPORTANCE_LOW
+                )
+            )
+        }
+        val intent = android.content.Intent(context, com.lifeos.vault.ui.LockScreenDropBoxActivity::class.java).apply {
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra("AUTO_VOICE", true)
+        }
+        val pi = android.app.PendingIntent.getActivity(
+            context,
+            7721,
+            intent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val notif = androidx.core.app.NotificationCompat.Builder(context, "lifeos_lock_voice")
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("Voice Ledger Quick Capture")
+            .setContentText("Tap to speak an expense or note offline from lock screen")
+            .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setContentIntent(pi)
+            .build()
+        nm.notify(7721, notif)
+    }
+
+    Scaffold(containerColor = BgDark, bottomBar = bottomBar) { padding ->
+        androidx.compose.foundation.lazy.LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onBack) { Text("‹ Back", color = EmeraldPrimary, fontWeight = FontWeight.Bold) }
+                    Text("Lock-Screen & Voice Locker", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = CardDark,
+                    border = BorderStroke(1.dp, EmeraldPrimary.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Quick Settings Tile ('Voice Ledger')", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("Swipe down notification shade on lock screen & tap Voice Ledger", color = TextSecondary, fontSize = 11.sp)
+                            }
+                            Switch(
+                                checked = tileEnabled,
+                                onCheckedChange = {
+                                    tileEnabled = it
+                                    prefs.edit().putBoolean("qs_tile_enabled", it).apply()
+                                }
+                            )
+                        }
+
+                        HorizontalDivider(color = CardBorder)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Persistent Lock-Screen Capture Bar", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("Pin a public lock-screen tap-to-speak shortcut", color = TextSecondary, fontSize = 11.sp)
+                            }
+                            Switch(
+                                checked = lockNotifEnabled,
+                                onCheckedChange = {
+                                    lockNotifEnabled = it
+                                    prefs.edit().putBoolean("lock_notif_enabled", it).apply()
+                                    updateLockScreenNotification(it)
+                                }
+                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF0E1714),
+                            border = BorderStroke(1.dp, CardBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                "Setup Tip: Pull down Android Quick Settings → Tap Edit (Pencil) → Drag 'Voice Ledger' tile to the top row for 1-tap lock-screen voice capture.",
+                                color = TextSecondary,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                val intent = android.content.Intent(context, com.lifeos.vault.ui.LockScreenDropBoxActivity::class.java).apply {
+                                    putExtra("AUTO_VOICE", true)
+                                }
+                                context.startActivity(intent)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Test Lock-Screen Voice Capture Now", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            item {
+                Text("Voice-Captured Entries (${voiceEntries.size})", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+
+            if (voiceEntries.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = CardDark,
+                        border = BorderStroke(1.dp, CardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "No voice entries yet. Tap Voice Entry in Scan or use the Voice Ledger Quick Settings tile.",
+                            color = TextSecondary,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                }
+            } else {
+                items(voiceEntries.size) { idx ->
+                    val item = voiceEntries[idx]
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = CardDark,
+                        border = BorderStroke(1.dp, CardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("${item.moduleType} • ${item.paymentMode}", color = TextSecondary, fontSize = 11.sp)
+                            }
+                            Text("₹${item.amount.toInt()}", color = EmeraldPrimary, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
