@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -92,7 +93,7 @@ fun LedgerHomeScreen(
                         }
                         if (homeProfileBmp != null) {
                             androidx.compose.foundation.Image(
-                                bitmap = androidx.compose.ui.graphics.asImageBitmap(homeProfileBmp),
+                                bitmap = homeProfileBmp.asImageBitmap(),
                                 contentDescription = "User Profile",
                                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
@@ -132,15 +133,21 @@ fun LedgerHomeScreen(
                     cal.add(java.util.Calendar.MONTH, -1)
                 }
                 records.forEach { r ->
-                    runCatching { set.add(ymFmt.format(java.util.Date(r.createdAt))) }
+                    runCatching { set.add(recordMonthOf(r)) }
                 }
                 set.toList()
             }
 
+            fun recordMonthOf(r: RecordEntity): String = runCatching {
+                val f = r.javaClass.declaredFields.firstOrNull {
+                    it.name in listOf("timestamp", "createdAt", "dateMillis", "updatedAt")
+                }?.apply { isAccessible = true }
+                val ts = (f?.get(r) as? Long) ?: System.currentTimeMillis()
+                ymFmt.format(java.util.Date(ts))
+            }.getOrDefault(currentMonthStr)
+
             val monthRecords = remember(records, selectedMonth) {
-                records.filter { r ->
-                    runCatching { ymFmt.format(java.util.Date(r.createdAt)) == selectedMonth }.getOrDefault(false)
-                }
+                records.filter { r -> recordMonthOf(r) == selectedMonth }
             }
             val displaySpend = if (selectedMonth == currentMonthStr) {
                 summary.totalSpend.toInt()

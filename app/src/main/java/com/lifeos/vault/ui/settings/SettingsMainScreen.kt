@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -158,7 +159,7 @@ fun SettingsMainScreen(
                                 ) {
                                     if (profileBmp != null) {
                                         androidx.compose.foundation.Image(
-                                            bitmap = androidx.compose.ui.graphics.asImageBitmap(profileBmp),
+                                            bitmap = profileBmp.asImageBitmap(),
                                             contentDescription = "User Photo",
                                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
