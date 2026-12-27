@@ -62,6 +62,7 @@ interface LifeOsDao {
     @Query("""
         SELECT records.* FROM records
         JOIN records_fts ON records.id = records_fts.rowid
+        WHERE records_fts MATCH :ftsQuery
         ORDER BY records.timestamp DESC
         LIMIT 50
     """)
