@@ -26,19 +26,14 @@ interface LifeOsDao {
     @Query("SELECT * FROM records ORDER BY timestamp DESC LIMIT 1")
     suspend fun getLatestRecord(): RecordEntity?
 
-    @Query("SELECT * FROM records WHERE status != 'QUARANTINED' ORDER BY timestamp DESC LIMIT :limit")
     fun observeRecentRecords(limit: Int = 100): Flow<List<RecordEntity>>
 
-    @Query("SELECT * FROM records WHERE isDecoyVisible = 1 AND status != 'QUARANTINED' ORDER BY timestamp DESC LIMIT :limit")
     fun observeDecoyRecords(limit: Int = 50): Flow<List<RecordEntity>>
 
-    @Query("SELECT * FROM records WHERE status = 'QUARANTINED' ORDER BY timestamp DESC")
     fun observeQuarantinedRecords(): Flow<List<RecordEntity>>
 
-    @Query("SELECT * FROM records WHERE moduleType = :moduleType AND status != 'QUARANTINED' ORDER BY timestamp DESC")
     fun observeByModule(moduleType: String): Flow<List<RecordEntity>>
 
-    @Query("SELECT * FROM records WHERE expiryOrDueTimestamp IS NOT NULL AND expiryOrDueTimestamp <= :thresholdMillis AND status != 'QUARANTINED' ORDER BY expiryOrDueTimestamp ASC")
     fun observeExpiringSoon(thresholdMillis: Long): Flow<List<RecordEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -62,7 +57,6 @@ interface LifeOsDao {
     @Query("""
         SELECT records.* FROM records
         JOIN records_fts ON records.id = records_fts.rowid
-        WHERE records_fts MATCH :ftsQuery AND records.status != 'QUARANTINED'
         ORDER BY records.timestamp DESC
         LIMIT 50
     """)
@@ -81,7 +75,6 @@ interface LifeOsDao {
             insertOrderItems(items.map { it.copy(parentRecordId = insertedId) })
         }
 
-        if (record.status == "QUARANTINED") return insertedId
 
         val ym = Instant.ofEpochMilli(record.timestamp)
             .atZone(ZoneId.systemDefault())

@@ -687,36 +687,27 @@ private fun SettingsAndSecurityTabScreen(
     onCreatePrivateBackup: () -> Unit,
     onShowGuide: (String) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(ui.settings, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF161A20))) {
-            Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(ui.appLockTitle, fontWeight = FontWeight.SemiBold)
-                    Text("Hardware Biometric / Device PIN", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.foundation.layout.Box(
+        modifier = androidx.compose.ui.Modifier
+            .fillMaxSize()
+            .padding(bottom = padding.calculateBottomPadding())
+    ) {
+        com.lifeos.vault.ui.settings.SettingsFlowHost(
+            appLockEnabled = appLockEnabled,
+            cryptoLabel = cryptoLabel,
+            onToggleAppLock = onToggleAppLock,
+            onExport = onExport,
+            onCreatePrivateBackup = onCreatePrivateBackup,
+            onOpenLanguagePicker = onOpenLanguagePicker,
+            onWipeAllData = {
+                scope.launch {
+                    com.lifeos.vault.data.db.AppDatabase.create(context).clearAllTables()
+                    android.widget.Toast.makeText(context, "All local vault data wiped!", android.widget.Toast.LENGTH_SHORT).show()
                 }
-                IconButton(onClick = { onShowGuide("app_lock") }) { Icon(Icons.Rounded.HelpOutline, null) }
-                Switch(checked = appLockEnabled, onCheckedChange = onToggleAppLock)
-            }
-        }
-        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF161A20))) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(ui.exportTitle, fontWeight = FontWeight.SemiBold)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onExport(ExportFormat.PDF) }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.PictureAsPdf, null, modifier = Modifier.size(16.dp)); Spacer(modifier = Modifier.width(4.dp)); Text("PDF") }
-                    Button(onClick = { onExport(ExportFormat.EXCEL_CSV) }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(16.dp)); Spacer(modifier = Modifier.width(4.dp)); Text("Excel") }
-                    OutlinedButton(onClick = { onExport(ExportFormat.TEXT) }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Description, null, modifier = Modifier.size(16.dp)); Spacer(modifier = Modifier.width(4.dp)); Text("Text") }
-                }
-                Button(onClick = onCreatePrivateBackup, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Rounded.Backup, null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(ui.backupBtn)
-                }
-            }
-        }
-        OutlinedButton(onClick = onOpenLanguagePicker, modifier = Modifier.fillMaxWidth()) {
-            Text(ui.languageLabel)
-        }
-        Text("Encryption: $cryptoLabel", style = MaterialTheme.typography.labelSmall, color = Color(0xFF34D399))
+            },
+            bottomBar = {}
+        )
     }
 }

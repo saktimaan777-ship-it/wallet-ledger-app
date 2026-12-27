@@ -31,7 +31,6 @@ data class RecordEntity(
     val encryptedThumbPath: String? = null,
     val encryptedVoiceProofPath: String? = null,
     val isTaxDeductible: Boolean = false,
-    val isDecoyVisible: Boolean = false,
     val metadataJson: String = "{}"
 )
 
