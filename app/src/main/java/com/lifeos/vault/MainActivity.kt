@@ -110,6 +110,11 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Settings
 
 class MainActivity : FragmentActivity() {
     private var sharedIncomingUri by mutableStateOf<Uri?>(null)
@@ -379,8 +384,8 @@ private fun WalletLedgerMainShell(
                 ) {
                     val navItems = listOf(
                         Triple(0, "Home", Icons.Default.Home),
-                        Triple(1, "Entries", Icons.Default.List),
-                        Triple(2, "Scan", Icons.Default.AddCircle),
+                        Triple(1, "Entries", Icons.Default.Menu),
+                        Triple(2, "Scan", Icons.Default.Add),
                         Triple(3, "Alerts", Icons.Default.Notifications),
                         Triple(4, "Settings", Icons.Default.Settings)
                     )
@@ -410,7 +415,12 @@ private fun WalletLedgerMainShell(
                     expiringCount = expiringRecords.size,
                     onPickBillPhoto = { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onQuickAddEntry = { showQuickAddDialog = true },
-                    onAskAi = { q -> OfflineAiQaEngine.answerQuery(q, liveSummary ?: MonthlySummaryEntity(currentYearMonth), recentRecords, container.dao) },
+                    onAskAi = { q ->
+                                scope.launch {
+                                    val ans = OfflineAiQaEngine.answerQuery(q, liveSummary ?: MonthlySummaryEntity(currentYearMonth), recentRecords, container.dao)
+                                    snackbarHostState.showSnackbar(ans)
+                                }
+                            },
                     onOpenScanner = { selectedTab = 2 },
                     onOpenEntries = { selectedTab = 1 },
                     onOpenSettings = { selectedTab = 4 }
