@@ -26,14 +26,19 @@ interface LifeOsDao {
     @Query("SELECT * FROM records ORDER BY timestamp DESC LIMIT 1")
     suspend fun getLatestRecord(): RecordEntity?
 
+    @Query("SELECT * FROM records ORDER BY timestamp DESC LIMIT :limit")
     fun observeRecentRecords(limit: Int = 100): Flow<List<RecordEntity>>
 
+    @Query("SELECT * FROM records ORDER BY timestamp DESC LIMIT :limit")
     fun observeDecoyRecords(limit: Int = 50): Flow<List<RecordEntity>>
 
+    @Query("SELECT * FROM records WHERE 1 = 0")
     fun observeQuarantinedRecords(): Flow<List<RecordEntity>>
 
+    @Query("SELECT * FROM records WHERE moduleType = :moduleType ORDER BY timestamp DESC")
     fun observeByModule(moduleType: String): Flow<List<RecordEntity>>
 
+    @Query("SELECT * FROM records WHERE expiryOrDueTimestamp IS NOT NULL AND expiryOrDueTimestamp <= :thresholdMillis ORDER BY expiryOrDueTimestamp ASC")
     fun observeExpiringSoon(thresholdMillis: Long): Flow<List<RecordEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
