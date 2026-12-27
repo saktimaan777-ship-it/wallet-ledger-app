@@ -23,7 +23,7 @@ data class OcrClassificationResult(
 object OcrReceiptAnalyzer {
     private val billKeywords = listOf(
         "total", "invoice", "receipt", "gst", "cgst", "sgst", "tax",
-        "paid", "amount", "mrp", "subtotal", "cash memo", "upi", "inr", "rs.", "₹"
+        "paid", "amount", "mrp", "subtotal", "cash memo", "upi", "inr", "rs", "₹"
     )
 
     suspend fun analyzeImageUri(context: Context, uri: Uri): OcrClassificationResult {
@@ -56,7 +56,7 @@ object OcrReceiptAnalyzer {
                 title = firstLine ?: "Verified Bill / Receipt",
                 merchant = firstLine ?: "OCR Receipt",
                 detectedAmount = amount,
-                rawSnippet = rawText.take(240).replace("\n", " ")
+                rawSnippet = rawText.take(240).replace('\n', ' ')
             )
         } else {
             OcrClassificationResult(
@@ -66,13 +66,13 @@ object OcrReceiptAnalyzer {
                 title = firstLine ?: "Encrypted Non-Bill Photo",
                 merchant = "Vault Storage",
                 detectedAmount = 0.0,
-                rawSnippet = rawText.take(240).replace("\n", " ")
+                rawSnippet = rawText.take(240).replace('\n', ' ')
             )
         }
     }
 
     private fun extractLargestLikelyTotal(text: String): Double {
-        val pattern = Pattern.compile("(?:₹|rs\.?|inr|total|amount|paid)[:\s]*([0-9]{1,7}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE)
+        val pattern = Pattern.compile("(?:₹|rs|inr|total|amount|paid)[:.\\s]*([0-9]{1,7}(?:,[0-9]{3})*(?:[.][0-9]{1,2})?)", Pattern.CASE_INSENSITIVE)
         val matcher = pattern.matcher(text)
         var best = 0.0
         while (matcher.find()) {

@@ -45,7 +45,6 @@ object LedgerExporter {
             ExportFormat.TEXT -> writeText(cacheFile, summary, records)
         }
 
-        // Also copy to public Downloads/Wallet_Ledger_Exports so user can open directly in Files/Excel/PDF viewer
         saveCopyToDownloads(context, cacheFile, fileName, format.mimeType)
 
         val shareUri: Uri = FileProvider.getUriForFile(
@@ -91,7 +90,7 @@ object LedgerExporter {
         canvas.drawText("Wallet Ledger — Offline Financial Statement", 36f, y, titlePaint)
         y += 22f
         canvas.drawText(
-            "Month: ${summary.yearMonth} | Spend: INR ${"\%.2f".format(summary.totalSpend)} ert{} Income: INR ${"%.2f".format(summary.totalIncome)} | Pending Credit: INR ${"%.2f".format(summary.pendingUdhar)}",
+            "Month: ${summary.yearMonth} | Spend: INR ${"%.2f".format(summary.totalSpend)} | Income: INR ${"%.2f".format(summary.totalIncome)} | Pending Credit: INR ${"%.2f".format(summary.pendingUdhar)}",
             36f, y, headerPaint
         )
         y += 24f
@@ -126,29 +125,28 @@ object LedgerExporter {
 
     private fun writeExcelCsv(file: File, records: List<RecordEntity>) {
         val sb = StringBuilder()
-        // UTF-8 BOM so Microsoft Excel opens columns & currency cleanly
-        sb.append('﻿')
-        sb.append("ID,Date,Type,Status,Title,Merchant_Or_Person,Amount_INR,Payment_Mode\n")
+        sb.append('\uFEFF')
+        sb.appendLine("ID,Date,Type,Status,Title,Merchant_Or_Person,Amount_INR,Payment_Mode")
         for (r in records) {
             val dt = dateFmt.format(Date(r.timestamp))
             val cleanTitle = "\"${r.title.replace("\"", "'")}\""
             val cleanMerchant = "\"${r.merchantOrPerson.replace("\"", "'")}\""
-            sb.append("${r.id},$dt,${r.moduleType},${r.status},$cleanTitle,$cleanMerchant,${"\%.2f".format(r.amount)},${r.paymentMode}\n")
+            sb.appendLine("${r.id},$dt,${r.moduleType},${r.status},$cleanTitle,$cleanMerchant,${"%.2f".format(r.amount)},${r.paymentMode}")
         }
         file.writeText(sb.toString(), Charsets.UTF_8)
     }
 
     private fun writeText(file: File, summary: MonthlySummaryEntity, records: List<RecordEntity>) {
         val sb = StringBuilder()
-        sb.append("=== WALLET LEDGER REPORT (${summary.yearMonth}) ===\n")
-        sb.append("Total Spend: INR ${"%.2f".format(summary.totalSpend)}\n")
-        sb.append("Total Income: INR ${"%.2f".format(summary.totalIncome)}\n")
-        sb.append("Cash Balance: INR ${"%.2f".format(summary.cashBalance)}\n")
-        sb.append("Pending Credit: INR ${"%.2f".format(summary.pendingUdhar)}\n")
-        sb.append("------------------------------------------\n")
+        sb.appendLine("=== WALLET LEDGER REPORT (${summary.yearMonth}) ===")
+        sb.appendLine("Total Spend: INR ${"%.2f".format(summary.totalSpend)}")
+        sb.appendLine("Total Income: INR ${"%.2f".format(summary.totalIncome)}")
+        sb.appendLine("Cash Balance: INR ${"%.2f".format(summary.cashBalance)}")
+        sb.appendLine("Pending Credit: INR ${"%.2f".format(summary.pendingUdhar)}")
+        sb.appendLine("------------------------------------------")
         for (r in records) {
             val dt = dateFmt.format(Date(r.timestamp))
-            sb.append("[$dt] ${r.moduleType} (${r.status}) - ${r.title}: INR${"%.2f".format(r.amount)}\n")
+            sb.appendLine("[$dt] ${r.moduleType} (${r.status}) - ${r.title}: INR ${"%.2f".format(r.amount)}")
         }
         file.writeText(sb.toString(), Charsets.UTF_8)
     }
