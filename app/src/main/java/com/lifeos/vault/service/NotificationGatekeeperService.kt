@@ -70,10 +70,10 @@ object SmsUpiParserEngine {
             else -> "UPI"
         }
 
-        val refRegex = Regex("(?:ref(?:erence)?(?:\s*no\.?)?|utr|upi\s*id)[:\s#-]*([A-Za-z0-9]{6,22})", RegexOption.IGNORE_CASE)
+        val refRegex = Regex("(?:ref(?:erence)?(?:[ ]*no[.]?)?|utr|upi[ ]*id)[: #-]*([A-Za-z0-9]{6,22})", RegexOption.IGNORE_CASE)
         val upiRef = refRegex.find(combined)?.groupValues?.get(1).orEmpty()
 
-        val partyRegex = Regex("(?:to|from|at|merchant|vpa)\s+([A-Za-z0-9@._ -]{2,32})", RegexOption.IGNORE_CASE)
+        val partyRegex = Regex("(?:to|from|at|merchant|vpa)[ ]+([A-Za-z0-9@._ -]{2,32})", RegexOption.IGNORE_CASE)
         val party = partyRegex.find(combined)?.groupValues?.get(1)?.trim()
             ?: rawTitle.takeIf { it.isNotBlank() }
             ?: "Bank / UPI Alert"
