@@ -671,7 +671,7 @@ private fun extractOfficeXmlText(context: Context, uri: Uri): String {
                     val n = entry.name
                     if (n.endsWith(".xml") && (n.contains("sharedStrings") || n.contains("sheet") || n.contains("document"))) {
                         val xml = zis.bufferedReader().readText()
-                        val cleaned = xml.replace(Regex("""<[^>]+>"""), " ").replace(Regex("""\s+"""), " ").trim()
+                        val cleaned = xml.replace(Regex("<[^>]+>"), " ").replace(Regex("[ \t\r\n]+"), " ").trim()
                         if (cleaned.isNotBlank()) sb.appendLine(cleaned)
                     }
                     entry = zis.nextEntry
@@ -684,17 +684,16 @@ private fun extractOfficeXmlText(context: Context, uri: Uri): String {
 
 private fun parseTextIntoRecords(rawText: String, fileName: String, uriStr: String): List<RecordEntity> {
     val lines = rawText.lines().map { it.trim() }.filter { it.isNotBlank() }
-    val amountRegex = Regex("""(?:₹|rs\.?|inr)?\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)""", RegexOption.IGNORE_CASE)
+    val amountRegex = Regex("(?:rs[.]?|inr|₹)?[ ]*([0-9]+(?:,[0-9]{3})*(?:[.][0-9]{1,2})?)", RegexOption.IGNORE_CASE)
     val meta = JSONObject().apply {
         put("source", "FILE")
         put("fileName", fileName)
     }.toString()
 
-    // Check if CSV/Excel rows have multiple transactions
     val rowRecords = mutableListOf<RecordEntity>()
     if (fileName.endsWith(".csv", true) || fileName.endsWith(".xlsx", true) || fileName.endsWith(".xls", true)) {
         for (line in lines.take(25)) {
-            val cols = line.split(",", ";", "	").map { it.trim() }.filter { it.isNotBlank() }
+            val cols = line.split(",", ";", "\t").map { it.trim() }.filter { it.isNotBlank() }
             val amt = cols.firstNotNullOfOrNull { it.replace(",", "").toDoubleOrNull() }
             if (amt != null && amt > 0.0) {
                 val label = cols.firstOrNull { it.toDoubleOrNull() == null } ?: fileName
@@ -746,7 +745,7 @@ private fun parseTextIntoRecords(rawText: String, fileName: String, uriStr: Stri
 
 private fun parseVoiceCommandToRecord(spoken: String): RecordEntity {
     val lower = spoken.lowercase(Locale.getDefault())
-    val amountRegex = Regex("(\d+(?:,\d{3})*(?:\.\d{1,2})?)")
+    val amountRegex = Regex("([0-9]+(?:,[0-9]{3})*(?:[.][0-9]{1,2})?)")
     val amount = amountRegex.find(spoken)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() ?: 0.0
 
     val moduleType = when {
