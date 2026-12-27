@@ -8,6 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import android.app.AlarmManager
+import android.os.Build
+import android.provider.Settings
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.workDataOf
+import com.lifeos.vault.worker.WhatsAppExactAlarmReceiver
 import com.lifeos.vault.worker.WhatsAppReminderWorker
 import java.util.Calendar
 import java.util.Locale
@@ -73,6 +79,7 @@ fun WhatsAppAndAlertsScreen(
         val workName = "lifeos_wa_summary_schedule"
         if (!enabled) {
             wm.cancelUniqueWork(workName)
+            WhatsAppExactAlarmReceiver.scheduleExactAlarm(context, false, hour, minute, freq)
             return
         }
         val now = Calendar.getInstance()
@@ -92,6 +99,7 @@ fun WhatsAppAndAlertsScreen(
             .setInitialDelay(initialDelayMs, TimeUnit.MILLISECONDS)
             .build()
         wm.enqueueUniquePeriodicWork(workName, ExistingPeriodicWorkPolicy.UPDATE, req)
+        WhatsAppExactAlarmReceiver.scheduleExactAlarm(context, enabled, hour, minute, freq)
     }
 
     val sendLocalWhatsAppIntent: (String) -> Unit = { message ->
@@ -259,6 +267,22 @@ fun WhatsAppAndAlertsScreen(
             }
             item {
                 SettingsGroupCard(title = "Quick WhatsApp Dispatch") {
+                                        WhatsAppDispatchRow("Send Test Notification Now", "Preview live ledger summary & 1-tap WhatsApp open") {
+                        val testReq = OneTimeWorkRequestBuilder<WhatsAppReminderWorker>()
+                            .setInputData(workDataOf("is_test" to true))
+                            .build()
+                        WorkManager.getInstance(context).enqueue(testReq)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                            if (!am.canScheduleExactAlarms()) {
+                                runCatching {
+                                    context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
+                                }
+                            }
+                        }
+                        Toast.makeText(context, "Test alert sent! Check notification shade.", Toast.LENGTH_SHORT).show()
+                    }
+                    HorizontalDivider(color = CardBorder)
                     WhatsAppDispatchRow("Send Udhar Reminder", "Select contact to send pending split/udhar reminder") {
                         sendLocalWhatsAppIntent("Hi, gentle reminder regarding our pending Ledger balance.")
                     }
