@@ -148,16 +148,24 @@ class MainActivity : FragmentActivity() {
         val appContainer = (application as LifeOsApplication).container
         val fastSnap = appContainer.snapshotStore.readSnapshot("en")
 
+        com.lifeos.vault.ui.theme.ThemePreferences.load(this)
         setContent {
-            val darkColors = darkColorScheme(
-                primary = Color(0xFF38BDF8),
-                secondary = Color(0xFF34D399),
-                background = Color(0xFF0D0F12),
-                surface = Color(0xFF161A20),
-                onBackground = Color(0xFFF1F5F9),
-                onSurface = Color(0xFFF1F5F9)
+            val dynamicColors = com.lifeos.vault.ui.theme.ThemePreferences.buildColorScheme(
+                com.lifeos.vault.ui.theme.ThemePreferences.currentHue,
+                com.lifeos.vault.ui.theme.ThemePreferences.surfaceMode
             )
-            MaterialTheme(colorScheme = darkColors) {
+            val savedLangTag = remember {
+                getSharedPreferences("lifeos_prefs", MODE_PRIVATE).getString("app_lang", "en") ?: "en"
+            }
+            val layoutDir = if (com.lifeos.vault.ui.guide.LocaleAndGuideManager.isRtlLanguage(savedLangTag)) {
+                androidx.compose.ui.unit.LayoutDirection.Rtl
+            } else {
+                androidx.compose.ui.unit.LayoutDirection.Ltr
+            }
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides layoutDir
+            ) {
+            MaterialTheme(colorScheme = dynamicColors) {
                 var isUnlocked by rememberSaveable { mutableStateOf(!fastSnap.appLockEnabled) }
                 var authError by remember { mutableStateOf<String?>(null) }
 
@@ -986,5 +994,6 @@ private fun SettingsAndSecurityTabScreen(
             },
             bottomBar = {}
         )
-    }
+                }
+}
 }

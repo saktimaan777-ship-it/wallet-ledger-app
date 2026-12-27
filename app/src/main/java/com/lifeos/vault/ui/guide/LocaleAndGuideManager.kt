@@ -43,19 +43,63 @@ data class UiStrings(
 
 object LocaleAndGuideManager {
 
-    val allLanguages = listOf(
+        val allLanguages = listOf(
         LanguageOption("en", "English", "English", false),
-        LanguageOption("zh", "中文 (Mandarin)", "Mandarin Chinese", false),
-        LanguageOption("hi", "हिन्दी (Hindi)", "Hindi", false),
-        LanguageOption("es", "Español (Spanish)", "Spanish", false),
-        LanguageOption("ar", "العربية (Arabic)", "Modern Standard Arabic", true),
-        LanguageOption("fr", "Français (French)", "French", false),
-        LanguageOption("bn", "বাংলা (Bengali)", "Bengali", false),
-        LanguageOption("pt", "Português (Portuguese)", "Portuguese", false),
+        LanguageOption("zh-Hans", "普通话 (Mandarin)", "Mandarin Chinese", false),
+        LanguageOption("hi", "हिन्दी", "Hindi", false),
+        LanguageOption("es", "Español", "Spanish", false),
+        LanguageOption("ar", "العربية الفصحى", "Modern Standard Arabic", true),
+        LanguageOption("fr", "Français", "French", false),
+        LanguageOption("bn", "বাংলা", "Bengali", false),
+        LanguageOption("pt", "Português", "Portuguese", false),
         LanguageOption("id", "Bahasa Indonesia", "Indonesian", false),
-        LanguageOption("ur", "اردو (Urdu)", "Urdu", true),
-        LanguageOption("hi-Latn", "Hinglish", "Hinglish", false)
+        LanguageOption("ur", "اردو", "Urdu", true),
+        LanguageOption("ru", "Русский", "Russian", false),
+        LanguageOption("de", "Deutsch", "Standard German", false),
+        LanguageOption("ja", "日本語", "Japanese", false),
+        LanguageOption("pcm", "Naijá", "Nigerian Pidgin", false),
+        LanguageOption("arz", "مصري", "Egyptian Arabic", true),
+        LanguageOption("mr", "मराठी", "Marathi", false),
+        LanguageOption("vi", "Tiếng Việt", "Vietnamese", false),
+        LanguageOption("te", "తెలుగు", "Telugu", false),
+        LanguageOption("sw", "Kiswahili", "Swahili", false),
+        LanguageOption("ha", "Hausa", "Hausa", false),
+        LanguageOption("tr", "Türkçe", "Turkish", false),
+        LanguageOption("ta", "தமிழ்", "Tamil", false),
+        LanguageOption("yue", "粵語", "Cantonese (Yue Chinese)", false),
+        LanguageOption("wuu", "吴语", "Wu Chinese", false),
+        LanguageOption("tl", "Tagalog", "Tagalog", false),
+        LanguageOption("ko", "한국어", "Korean", false),
+        LanguageOption("pnb", "پنجابی (لهندا)", "Western Punjabi", true),
+        LanguageOption("fa", "فارسی", "Iranian Persian (Farsi)", true),
+        LanguageOption("am", "አማርኛ", "Amharic", false),
+        LanguageOption("th", "ไทย", "Thai", false),
+        LanguageOption("jv", "Basa Jawa", "Javanese", false),
+        LanguageOption("it", "Italiano", "Italian", false),
+        LanguageOption("gu", "ગુજરાતી", "Gujarati", false),
+        LanguageOption("kn", "ಕನ್ನಡ", "Kannada", false),
+        LanguageOption("apc", "شامي", "Levantine Arabic", true),
+        LanguageOption("apd", "سوداني", "Sudanese Arabic", true),
+        LanguageOption("yo", "Yorùbá", "Yoruba", false),
+        LanguageOption("bho", "भोजपुरी", "Bhojpuri", false),
+        LanguageOption("nan", "閩南語", "Min Nan Chinese", false),
+        LanguageOption("pl", "Polski", "Polish", false),
+        LanguageOption("cjy", "晋语", "Jinyu Chinese", false),
+        LanguageOption("or", "ଓଡ଼ିଆ", "Odia (Oriya)", false),
+        LanguageOption("ml", "മലയാളം", "Malayalam", false),
+        LanguageOption("mai", "मैथिली", "Maithili", false),
+        LanguageOption("uk", "Українська", "Ukrainian", false),
+        LanguageOption("pa", "ਪੰਜਾਬੀ", "Eastern Punjabi", false),
+        LanguageOption("su", "Basa Sunda", "Sundanese", false),
+        LanguageOption("arq", "جزائري", "Algerian Arabic", true),
+        LanguageOption("ary", "الدارجة المغربية", "Moroccan Arabic", true),
+        LanguageOption("nl", "Nederlands", "Dutch", false)
     )
+
+    fun isRtlLanguage(tag: String): Boolean {
+        val clean = tag.lowercase(Locale.getDefault())
+        return clean.startsWith("ar") || clean.startsWith("ur") || clean.startsWith("fa") || clean == "pnb"
+    }
 
     fun isRtlLanguage(tag: String): Boolean = tag == "ar" || tag == "ur"
 

@@ -1,7 +1,7 @@
 package com.lifeos.vault.ui.alerts
 
-import android.content.Intent
-import android.net.Uri
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -19,23 +19,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lifeos.vault.data.db.AppDatabase
 import com.lifeos.vault.data.db.RecordEntity
 import com.lifeos.vault.ui.settings.*
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.*
 
-data class LiveAlertItem(
+data class InteractiveAlertCardModel(
     val id: String,
+    val record: RecordEntity?,
     val title: String,
-    val message: String,
-    val category: String,
-    val isUdhar: Boolean = false,
-    val personName: String = "",
-    val amountText: String = "",
-    val record: RecordEntity? = null
+    val summary: String,
+    val category: String, // Return, Warranty, EMI/Bill, SMS/Notification, Subscription, Medicine
+    val sourceBadge: String,
+    val timestampLabel: String,
+    val primaryActionLabel: String,
+    val accentColor: Color
 )
 
 @Composable
@@ -47,186 +54,307 @@ fun AlertsScreen(
     onShareRecord: (RecordEntity) -> Unit
 ) {
     val context = LocalContext.current
-    var selectedCategory by remember { mutableStateOf("All") }
-    val categories = listOf("All", "Vault & Docs", "Bills & EMI", "Budget & Udhar")
+    val scope = rememberCoroutineScope()
+    val dao = remember { AppDatabase.create(context).lifeOsDao() }
 
-    val liveAlerts = remember(records, expiringRecords) {
-        val list = mutableListOf<LiveAlertItem>()
-        val now = System.currentTimeMillis()
+    // Collapsed by default
+    var filterExpanded by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    val selectedCategories = remember { mutableStateListOf<String>() }
+    val dismissedAlertIds = remember { mutableStateListOf<String>() }
 
-        // 1. Expiring Warranties & Medicines (1-Week Guard)
-        expiringRecords.forEach { rec ->
-            val daysLeft = rec.expiryOrDueTimestamp?.let {
-                TimeUnit.MILLISECONDS.toDays(it - now).coerceAtLeast(0)
-            } ?: 5
-            list.add(
-                LiveAlertItem(
-                    id = "exp_${rec.id}",
-                    title = if (rec.moduleType == "MEDICINE") "Medicine Expiry Alert" else "Warranty Expiring Soon",
-                    message = "${rec.title} expires in $daysLeft days. Tap to view receipt.",
-                    category = "Vault & Docs",
-                    record = rec
+    val filterCategories = listOf(
+        "Return",
+        "Warranty",
+        "EMI/Bill",
+        "SMS/Notification",
+        "Subscription",
+        "Medicine"
+    )
+
+    val dateFmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
+
+    val alertCards = remember(records, expiringRecords, dismissedAlertIds.toList()) {
+        val combined = (expiringRecords + records).distinctBy { it.id }
+        val built = mutableListOf<InteractiveAlertCardModel>()
+
+        for (rec in combined) {
+            val alertKey = "rec_${rec.id}"
+            if (dismissedAlertIds.contains(alertKey)) continue
+
+            val sourceMeta = runCatching {
+                JSONObject(rec.metadataJson).optString("source", "")
+            }.getOrDefault("")
+
+            val isReturn = rec.status == "PENDING_REFUND" || rec.moduleType == "REFUND"
+            val isWarranty = rec.moduleType == "WARRANTY" || (rec.expiryOrDueTimestamp != null && rec.moduleType == "BILL")
+            val isUdharOrBill = rec.status == "PENDING_UDHAR" || rec.moduleType in listOf("EMI", "BILL", "UTILITY", "UDHAR")
+            val isSms = sourceMeta.equals("SMS", true) || sourceMeta.equals("NOTIFICATION", true)
+            val isMedicine = rec.moduleType == "MEDICINE"
+            val isSub = rec.title.contains("subscription", true) || rec.title.contains("netflix", true) || rec.title.contains("prime", true)
+
+            if (isReturn || isWarranty || isUdharOrBill || isSms || isMedicine || isSub) {
+                val cat = when {
+                    isReturn -> "Return"
+                    isWarranty -> "Warranty"
+                    isMedicine -> "Medicine"
+                    isSub -> "Subscription"
+                    isSms -> "SMS/Notification"
+                    else -> "EMI/Bill"
+                }
+                val actionLabel = when {
+                    isReturn -> "Track Refund"
+                    isUdharOrBill -> "Mark Paid"
+                    isWarranty -> "Open Bill"
+                    else -> "Mark Paid"
+                }
+                val accent = when (cat) {
+                    "Return" -> Color(0xFFF59E0B)
+                    "Warranty" -> Color(0xFF38BDF8)
+                    "Medicine" -> Color(0xFFFB7185)
+                    "Subscription" -> Color(0xFFA78BFA)
+                    "SMS/Notification" -> Color(0xFF2DD4BF)
+                    else -> EmeraldPrimary
+                }
+                built.add(
+                    InteractiveAlertCardModel(
+                        id = alertKey,
+                        record = rec,
+                        title = rec.title,
+                        summary = "${rec.merchantOrPerson} • ₹${rec.amount.toInt()} (${rec.status})",
+                        category = cat,
+                        sourceBadge = sourceMeta.ifBlank { rec.paymentMode },
+                        timestampLabel = dateFmt.format(Date(rec.expiryOrDueTimestamp ?: rec.timestamp)),
+                        primaryActionLabel = actionLabel,
+                        accentColor = accent
+                    )
                 )
-            )
+            }
         }
-
-        // 2. Pending Udhar Reminders (1-Tap WhatsApp)
-        records.filter { it.status == "PENDING_UDHAR" || it.moduleType == "UDHAR" }.forEach { rec ->
-            val who = rec.merchantOrPerson.ifBlank { rec.title }
-            list.add(
-                LiveAlertItem(
-                    id = "udh_${rec.id}",
-                    title = "Pending Udhar Reminder",
-                    message = "$who owes ₹${rec.amount.toInt()}.",
-                    category = "Budget & Udhar",
-                    isUdhar = true,
-                    personName = who,
-                    amountText = "₹${rec.amount.toInt()}",
-                    record = rec
-                )
-            )
-        }
-
-        // 3. Upcoming Bills & EMI
-        records.filter { it.moduleType == "EMI" || it.moduleType == "BILL" }.take(5).forEach { rec ->
-            list.add(
-                LiveAlertItem(
-                    id = "bill_${rec.id}",
-                    title = "${rec.title} (${rec.moduleType})",
-                    message = "₹${rec.amount.toInt()} logged via ${rec.paymentMode}.",
-                    category = "Bills & EMI",
-                    record = rec
-                )
-            )
-        }
-
-        // Fallback sample cards if vault is empty on first boot
-        if (list.isEmpty()) {
-            list.add(
-                LiveAlertItem(
-                    id = "demo_1",
-                    title = "Warranty Guard Active",
-                    message = "Add any bill with warranty—automatic alert triggers 7 days before expiry.",
-                    category = "Vault & Docs"
-                )
-            )
-            list.add(
-                LiveAlertItem(
-                    id = "demo_2",
-                    title = "Fraud Shield Active",
-                    message = "Duplicate bills are automatically blocked before saving (No Quarantine).",
-                    category = "Vault & Docs"
-                )
-            )
-        }
-        list
+        built
     }
 
-    val filtered = remember(liveAlerts, selectedCategory) {
-        if (selectedCategory == "All") liveAlerts
-        else liveAlerts.filter { it.category == selectedCategory }
+    val activeFilterCount = selectedCategories.size + if (searchQuery.isNotBlank()) 1 else 0
+
+    val visibleAlerts = remember(alertCards, selectedCategories.toList(), searchQuery) {
+        alertCards.filter { item ->
+            val matchesCat = selectedCategories.isEmpty() || selectedCategories.contains(item.category)
+            val matchesQuery = searchQuery.isBlank() ||
+                item.title.contains(searchQuery, true) ||
+                item.summary.contains(searchQuery, true)
+            matchesCat && matchesQuery
+        }
     }
 
-    Column(
+    fun iconForCategory(cat: String): ImageVector = when (cat) {
+        "Return" -> Icons.Default.Refresh
+        "Warranty" -> Icons.Default.CheckCircle
+        "Medicine" -> Icons.Default.Favorite
+        "Subscription" -> Icons.Default.DateRange
+        "SMS/Notification" -> Icons.Default.Notifications
+        else -> Icons.Default.Warning
+    }
+
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(BgDark)
             .padding(padding)
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)
     ) {
-        Spacer(modifier = Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Alerts", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            categories.forEach { cat ->
-                val active = selectedCategory == cat
-                val label = if (cat == "All") "All (${liveAlerts.size})" else cat
-                Surface(
-                    onClick = { selectedCategory = cat },
-                    shape = CircleShape,
-                    color = if (active) EmeraldPrimary else CardDark,
-                    border = BorderStroke(1.dp, if (active) EmeraldPrimary else CardBorder)
-                ) {
-                    Text(
-                        text = label,
-                        color = if (active) Color.White else TextSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                    )
+        // Clean Header + Collapsed-by-default Filter Chip
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("Alerts & Reminders", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("${visibleAlerts.size} active alert(s)", color = TextSecondary, fontSize = 12.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        onClick = { filterExpanded = !filterExpanded },
+                        shape = CircleShape,
+                        color = if (filterExpanded || activeFilterCount > 0) EmeraldBadgeBg else CardDark,
+                        border = BorderStroke(1.dp, if (filterExpanded || activeFilterCount > 0) EmeraldPrimary else CardBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Search, null, tint = EmeraldPrimary, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                if (activeFilterCount > 0) "Filter ($activeFilterCount)" else "Filter",
+                                color = if (activeFilterCount > 0) EmeraldPrimary else TextPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Default.Settings, "Alert Rules", tint = TextSecondary)
+                    }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
-        ) {
-            items(filtered, key = { it.id }) { item ->
+        // Smooth Expandable Filter Chips Panel
+        item {
+            AnimatedVisibility(visible = filterExpanded) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = CardDark,
                     border = BorderStroke(1.dp, CardBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
-                        Box(
-                            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(EmeraldBadgeBg),
-                            contentAlignment = Alignment.Center
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text("Search alerts...", fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(
-                                imageVector = if (item.isUdhar) Icons.Default.Person else Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = EmeraldPrimary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(item.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(item.message, color = TextSecondary, fontSize = 13.sp)
-
-                            if (item.isUdhar) {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Surface(
+                            filterCategories.forEach { cat ->
+                                val isSel = selectedCategories.contains(cat)
+                                FilterChip(
+                                    selected = isSel,
                                     onClick = {
-                                        val msg = Uri.encode("Hi ${item.personName}, gentle reminder regarding pending ${item.amountText} in my Ledger.")
-                                        try {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/?text=$msg")))
-                                        } catch (_: Exception) { }
+                                        if (isSel) selectedCategories.remove(cat) else selectedCategories.add(cat)
                                     },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = EmeraldBadgeBg,
-                                    border = BorderStroke(1.dp, EmeraldPrimary.copy(alpha = 0.6f))
+                                    label = { Text(cat, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                        if (activeFilterCount > 0) {
+                            TextButton(
+                                onClick = {
+                                    searchQuery = ""
+                                    selectedCategories.clear()
+                                }
+                            ) {
+                                Text("Clear Filters", color = DangerRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (visibleAlerts.isEmpty()) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = CardDark,
+                    border = BorderStroke(1.dp, CardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(Icons.Default.CheckCircle, null, tint = EmeraldPrimary, modifier = Modifier.size(32.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("All Caught Up!", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "No pending returns, expiring warranties, or due bills match your filter.",
+                            color = TextSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+        } else {
+            items(visibleAlerts, key = { it.id }) { alert ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = CardDark,
+                    border = BorderStroke(1.dp, alert.accentColor.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(alert.accentColor.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(iconForCategory(alert.category), null, tint = alert.accentColor, modifier = Modifier.size(20.dp))
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Send, null, tint = EmeraldPrimary, modifier = Modifier.size(14.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Remind on WhatsApp", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(alert.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = alert.accentColor.copy(alpha = 0.16f)
+                                    ) {
+                                        Text(
+                                            alert.sourceBadge,
+                                            color = alert.accentColor,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
                                     }
                                 }
-                            } else if (item.record != null) {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Surface(
-                                    onClick = { onShareRecord(item.record) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF1A2521),
-                                    border = BorderStroke(1.dp, CardBorder)
-                                ) {
-                                    Text("View / Share Receipt →", color = TextPrimary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                                }
+                                Text(alert.summary, color = TextSecondary, fontSize = 12.sp)
+                                Text("${alert.category} • ${alert.timestampLabel}", color = TextSecondary.copy(alpha = 0.8f), fontSize = 10.sp)
+                            }
+                        }
+
+                        // Interactive CTA Row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    val rec = alert.record
+                                    if (rec != null) {
+                                        if (alert.primaryActionLabel == "Open Bill") {
+                                            onShareRecord(rec)
+                                        } else {
+                                            val newStatus = if (rec.status == "PENDING_REFUND") "REFUNDED" else "SETTLED"
+                                            scope.launch(Dispatchers.IO) {
+                                                dao.updateRecord(rec.copy(status = newStatus))
+                                            }
+                                            Toast.makeText(context, "Updated to $newStatus", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = alert.accentColor),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(alert.primaryActionLabel, color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    dismissedAlertIds.add(alert.id)
+                                    Toast.makeText(context, "Alert dismissed", Toast.LENGTH_SHORT).show()
+                                },
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Dismiss", color = TextSecondary, fontSize = 12.sp)
                             }
                         }
                     }

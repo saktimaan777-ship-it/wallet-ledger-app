@@ -34,7 +34,7 @@ val TextPrimary = Color(0xFFF3F4F6)
 val TextSecondary = Color(0xFF9CA3AF)
 val DangerRed = Color(0xFFF87171)
 
-enum class SettingsRoute { MAIN, WALLETS_ACCOUNTS, WHATSAPP_ALERTS, INCOME_SALARY, CASH_WALLET }
+enum class SettingsRoute { MAIN, WALLETS_ACCOUNTS, WHATSAPP_ALERTS, INCOME_SALARY, CASH_WALLET, THEME_CHART, CATEGORIES, LANGUAGE_PICKER }
 
 @Composable
 fun SettingsFlowHost(
@@ -83,6 +83,10 @@ fun SettingsFlowHost(
             onOpenLanguagePicker = onOpenLanguagePicker,
             onWipeAllData = onWipeAllData,
             onOpenWallets = { currentRoute = SettingsRoute.WALLETS_ACCOUNTS },
+            onOpenThemeChart = { currentRoute = SettingsRoute.THEME_CHART },
+            onOpenCategories = { currentRoute = SettingsRoute.CATEGORIES },
+            onOpenIncomePage = { currentRoute = SettingsRoute.INCOME_SALARY },
+            onOpenCashPage = { currentRoute = SettingsRoute.CASH_WALLET },
             onOpenWhatsAppTriggers = { currentRoute = SettingsRoute.WHATSAPP_ALERTS },
             bottomBar = bottomBar
         )
@@ -92,6 +96,19 @@ fun SettingsFlowHost(
         )
         SettingsRoute.WHATSAPP_ALERTS -> WhatsAppAndAlertsScreen(
             onBack = { currentRoute = SettingsRoute.MAIN },
+            bottomBar = bottomBar
+        )
+        SettingsRoute.THEME_CHART -> com.lifeos.vault.ui.theme.CircularColorChartPicker(
+            onBack = { currentRoute = SettingsRoute.MAIN },
+            bottomBar = bottomBar
+        )
+        SettingsRoute.CATEGORIES -> CategoriesManagerScreen(
+            onBack = { currentRoute = SettingsRoute.MAIN },
+            bottomBar = bottomBar
+        )
+        SettingsRoute.LANGUAGE_PICKER -> FiftyLanguageSettingsScreen(
+            onBack = { currentRoute = SettingsRoute.MAIN },
+            onSelectLanguage = { onOpenLanguagePicker() },
             bottomBar = bottomBar
         )
     }
@@ -108,6 +125,10 @@ fun SettingsMainScreen(
     onWipeAllData: () -> Unit,
     onOpenWallets: () -> Unit,
     onOpenWhatsAppTriggers: () -> Unit,
+    onOpenThemeChart: () -> Unit = {},
+    onOpenCategories: () -> Unit = {},
+    onOpenIncomePage: () -> Unit = {},
+    onOpenCashPage: () -> Unit = {},
     bottomBar: @Composable () -> Unit
 ) {
     var galleryCleanupOn by remember { mutableStateOf(true) }
@@ -143,6 +164,35 @@ fun SettingsMainScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)
         ) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = CardDark,
+                    border = BorderStroke(1.dp, EmeraldPrimary.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Appearance, Categories & Money Setup", color = EmeraldPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = onOpenThemeChart, modifier = Modifier.weight(1f)) {
+                                Text("Theme Color Chart", color = TextPrimary, fontSize = 11.sp)
+                            }
+                            OutlinedButton(onClick = onOpenCategories, modifier = Modifier.weight(1f)) {
+                                Text("Categories", color = TextPrimary, fontSize = 11.sp)
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = onOpenIncomePage, modifier = Modifier.weight(1f)) {
+                                Text("Income & Auto-Salary", color = TextPrimary, fontSize = 11.sp)
+                            }
+                            OutlinedButton(onClick = onOpenCashPage, modifier = Modifier.weight(1f)) {
+                                Text("Cash Wallet", color = TextPrimary, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -629,6 +679,154 @@ fun CashWalletManagerScreen(
                             fontSize = 13.sp,
                             modifier = Modifier.padding(12.dp)
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+fun CategoriesManagerScreen(
+    onBack: () -> Unit,
+    bottomBar: @Composable () -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("lifeos_categories_prefs", android.content.Context.MODE_PRIVATE) }
+    val defaultCats = listOf("EXPENSE", "INCOME", "UDHAR", "BILL", "REFUND", "WARRANTY", "MEDICINE", "EMI", "FUEL", "GROCERIES", "TRAVEL")
+    val categories = remember {
+        mutableStateListOf<String>().apply {
+            val saved = prefs.getString("custom_cats", null)
+            if (saved.isNullOrBlank()) addAll(defaultCats)
+            else addAll(saved.split(",").filter { it.isNotBlank() })
+        }
+    }
+    var newCat by remember { mutableStateOf("") }
+
+    Scaffold(containerColor = BgDark, bottomBar = bottomBar) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("‹ Back", color = EmeraldPrimary, fontWeight = FontWeight.Bold) }
+                Text("Ledger Categories", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = newCat,
+                    onValueChange = { newCat = it },
+                    placeholder = { Text("Add custom category...") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = {
+                        val clean = newCat.trim().uppercase(java.util.Locale.getDefault())
+                        if (clean.isNotBlank() && !categories.contains(clean)) {
+                            categories.add(clean)
+                            prefs.edit().putString("custom_cats", categories.joinToString(",")).apply()
+                            newCat = ""
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
+                ) {
+                    Text("Add", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+            androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(categories.size) { idx ->
+                    val cat = categories[idx]
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = CardDark,
+                        border = BorderStroke(1.dp, CardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(cat, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            if (!defaultCats.contains(cat)) {
+                                TextButton(onClick = {
+                                    categories.remove(cat)
+                                    prefs.edit().putString("custom_cats", categories.joinToString(",")).apply()
+                                }) {
+                                    Text("Remove", color = DangerRed, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FiftyLanguageSettingsScreen(
+    onBack: () -> Unit,
+    onSelectLanguage: () -> Unit,
+    bottomBar: @Composable () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val allLangs = com.lifeos.vault.ui.guide.LocaleAndGuideManager.allLanguages
+    val filtered = remember(query) {
+        allLangs.filter {
+            query.isBlank() || it.englishLabel.contains(query, true) || it.nativeLabel.contains(query, true)
+        }
+    }
+
+    Scaffold(containerColor = BgDark, bottomBar = bottomBar) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("‹ Back", color = EmeraldPrimary, fontWeight = FontWeight.Bold) }
+                Text("50 Languages (LTR / RTL)", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Search 50 languages (Hindi, Arabic, Urdu, Farsi...)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(filtered.size) { idx ->
+                    val lang = filtered[idx]
+                    Surface(
+                        onClick = { onSelectLanguage() },
+                        shape = RoundedCornerShape(12.dp),
+                        color = CardDark,
+                        border = BorderStroke(1.dp, CardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(lang.nativeLabel, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text(lang.englishLabel, color = TextSecondary, fontSize = 12.sp)
+                            }
+                            if (lang.isRtl) {
+                                Surface(shape = CircleShape, color = EmeraldBadgeBg) {
+                                    Text("RTL", color = EmeraldPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                                }
+                            }
+                        }
                     }
                 }
             }
