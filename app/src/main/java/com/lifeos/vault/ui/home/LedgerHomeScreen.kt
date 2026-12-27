@@ -51,17 +51,17 @@ fun LedgerHomeScreen(
 
     val features = remember(records.size, expiringCount) {
         listOf(
-            FeatureTileItem("warranty", "Warranty Vault", if (expiringCount > 0) "$expiringCount Expiring Soon" else "Active Protection", Icons.Default.VerifiedUser, if (expiringCount > 0) "$expiringCount" else null),
-            FeatureTileItem("udhar", "Udhar & Split", "₹${summary.pendingUdhar.toInt()} Pending", Icons.Default.Handshake),
-            FeatureTileItem("bills", "Bills & Utility", "Electricity, Gas, WiFi", Icons.Default.ReceiptLong),
-            FeatureTileItem("medicine", "Medicine Expiry", "Batch & Expiry Guard", Icons.Default.Medication),
-            FeatureTileItem("emi", "EMI & Subs", "Auto-Debit Reminders", Icons.Default.EventRepeat),
-            FeatureTileItem("fuel", "Fuel & Mileage", "Trip & Petrol Log", Icons.Default.LocalGasStation),
-            FeatureTileItem("refunds", "Return & Refunds", "₹${summary.pendingRefunds.toInt()} Tracked", Icons.Default.AssignmentReturn),
-            FeatureTileItem("tax", "Tax & 80C Vault", "Deductible Receipts", Icons.Default.RequestQuote),
-            FeatureTileItem("attendance", "Work & Attendance", "Shift & Duty Log", Icons.Default.Badge),
-            FeatureTileItem("gullak", "Gullak Savings", "Goal & Cash Stash", Icons.Default.Savings),
-            FeatureTileItem("ids", "ID & Doc Cards", "Encrypted Local Copies", Icons.Default.CreditCard)
+            FeatureTileItem("warranty", "Warranty Vault", if (expiringCount > 0) "$expiringCount Expiring Soon" else "Active Protection", Icons.Default.CheckCircle, if (expiringCount > 0) "$expiringCount" else null),
+            FeatureTileItem("udhar", "Udhar & Split", "₹${summary.pendingUdhar.toInt()} Pending", Icons.Default.Person),
+            FeatureTileItem("bills", "Bills & Utility", "Electricity, Gas, WiFi", Icons.Default.List),
+            FeatureTileItem("medicine", "Medicine Expiry", "Batch & Expiry Guard", Icons.Default.Favorite),
+            FeatureTileItem("emi", "EMI & Subs", "Auto-Debit Reminders", Icons.Default.DateRange),
+            FeatureTileItem("fuel", "Fuel & Mileage", "Trip & Petrol Log", Icons.Default.Place),
+            FeatureTileItem("refunds", "Return & Refunds", "₹${summary.pendingRefunds.toInt()} Tracked", Icons.Default.Refresh),
+            FeatureTileItem("tax", "Tax & 80C Vault", "Deductible Receipts", Icons.Default.ShoppingCart),
+            FeatureTileItem("attendance", "Work & Attendance", "Shift & Duty Log", Icons.Default.AccountCircle),
+            FeatureTileItem("gullak", "Gullak Savings", "Goal & Cash Stash", Icons.Default.Star),
+            FeatureTileItem("ids", "ID & Doc Cards", "Encrypted Local Copies", Icons.Default.Star)
         )
     }
 
@@ -85,7 +85,7 @@ fun LedgerHomeScreen(
                     Box(
                         modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(EmeraldPrimary),
                         contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Default.AccountBalanceWallet, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+                    ) { Icon(Icons.Default.AccountCircle, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text("Wallet Ledger", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -94,7 +94,7 @@ fun LedgerHomeScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     IconButton(onClick = { showAiDialog = true }) {
-                        Icon(Icons.Default.AutoAwesome, "Ask AI", tint = EmeraldPrimary)
+                        Icon(Icons.Default.Star, "Ask AI", tint = EmeraldPrimary)
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, "Settings", tint = TextSecondary)
@@ -137,9 +137,9 @@ fun LedgerHomeScreen(
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 QuickActionChip(Icons.Default.AddCircle, "Add Entry", EmeraldPrimary, Modifier.weight(1f), onQuickAddEntry)
-                QuickActionChip(Icons.Default.QrCodeScanner, "Smart Scan", EmeraldPrimary, Modifier.weight(1f), onOpenScanner)
-                QuickActionChip(Icons.Default.PhotoLibrary, "Gallery Bill", EmeraldPrimary, Modifier.weight(1f), onPickBillPhoto)
-                QuickActionChip(Icons.Default.FolderOpen, "All Entries", EmeraldPrimary, Modifier.weight(1f), onOpenEntries)
+                QuickActionChip(Icons.Default.Search, "Smart Scan", EmeraldPrimary, Modifier.weight(1f), onOpenScanner)
+                QuickActionChip(Icons.Default.AddCircle, "Gallery Bill", EmeraldPrimary, Modifier.weight(1f), onPickBillPhoto)
+                QuickActionChip(Icons.Default.List, "All Entries", EmeraldPrimary, Modifier.weight(1f), onOpenEntries)
             }
         }
 

@@ -65,7 +65,7 @@ fun SmartCaptureScreen(
                     modifier = Modifier.size(68.dp).clip(CircleShape).background(EmeraldBadgeBg),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.QrCodeScanner, null, tint = EmeraldPrimary, modifier = Modifier.size(36.dp))
+                    Icon(Icons.Default.Search, null, tint = EmeraldPrimary, modifier = Modifier.size(36.dp))
                 }
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(selectedMode, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -110,7 +110,7 @@ fun SmartCaptureScreen(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.weight(1f).height(50.dp)
             ) {
-                Icon(Icons.Default.CameraAlt, null, tint = Color.White)
+                Icon(Icons.Default.AddCircle, null, tint = Color.White)
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Scan / Pick Bill", color = Color.White, fontWeight = FontWeight.Bold)
             }
@@ -120,7 +120,7 @@ fun SmartCaptureScreen(
                 border = BorderStroke(1.dp, EmeraldPrimary),
                 modifier = Modifier.weight(1f).height(50.dp)
             ) {
-                Icon(Icons.Default.Mic, null, tint = EmeraldPrimary)
+                Icon(Icons.Default.Call, null, tint = EmeraldPrimary)
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Voice Entry", color = EmeraldPrimary, fontWeight = FontWeight.Bold)
             }

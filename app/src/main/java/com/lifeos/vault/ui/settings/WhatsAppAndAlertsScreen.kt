@@ -59,7 +59,7 @@ fun WhatsAppAndAlertsScreen(
                 Surface(shape = CircleShape, color = EmeraldBadgeBg, border = BorderStroke(1.dp, EmeraldPrimary.copy(alpha = 0.5f))) {
                     Text("Local Intent Mode", color = EmeraldPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                 }
-                IconButton(onClick = { }) { Icon(Icons.Default.HelpOutline, "Help", tint = TextSecondary) }
+                IconButton(onClick = { }) { Icon(Icons.Default.Info, "Help", tint = TextSecondary) }
             }
         },
         bottomBar = bottomBar
@@ -73,7 +73,7 @@ fun WhatsAppAndAlertsScreen(
                 Surface(shape = RoundedCornerShape(16.dp), color = CardDark, border = BorderStroke(1.dp, CardBorder), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Chat, null, tint = Color(0xFF25D366), modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Send, null, tint = Color(0xFF25D366), modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Your WhatsApp Number", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
@@ -167,7 +167,7 @@ fun WhatsAppDispatchRow(title: String, subtitle: String, onClick: () -> Unit) {
     Surface(onClick = onClick, shape = RoundedCornerShape(12.dp), color = Color(0xFF18221F), border = BorderStroke(1.dp, CardBorder), modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF25D366)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Chat, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Send, null, tint = Color.White, modifier = Modifier.size(20.dp))
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {

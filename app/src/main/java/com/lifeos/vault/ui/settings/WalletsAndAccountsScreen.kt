@@ -41,10 +41,10 @@ fun WalletsAndAccountsScreen(
 ) {
     val accounts = remember {
         mutableStateListOf(
-            LocalAccountItem("1", "Kotak Mahindra Bank (XX4512)", "Auto-tracked via SMS • Balance: ₹18,400", true, true, null, Icons.Default.AccountBalance),
-            LocalAccountItem("2", "State Bank of India (XX8910)", "Auto-tracked via SMS • Balance: ₹4,250", true, true, null, Icons.Default.AccountBalance),
-            LocalAccountItem("3", "HDFC Millennia Card (XX3301)", "Limit: ₹1,00,000 • Used: ₹4,200", false, false, "Due: 20th Jan", Icons.Default.CreditCard),
-            LocalAccountItem("4", "Physical Cash Wallet", "Manual & Voice Entry • Balance: ₹2,200", false, false, null, Icons.Default.AccountBalanceWallet)
+            LocalAccountItem("1", "Kotak Mahindra Bank (XX4512)", "Auto-tracked via SMS • Balance: ₹18,400", true, true, null, Icons.Default.Home),
+            LocalAccountItem("2", "State Bank of India (XX8910)", "Auto-tracked via SMS • Balance: ₹4,250", true, true, null, Icons.Default.Home),
+            LocalAccountItem("3", "HDFC Millennia Card (XX3301)", "Limit: ₹1,00,000 • Used: ₹4,200", false, false, "Due: 20th Jan", Icons.Default.Star),
+            LocalAccountItem("4", "Physical Cash Wallet", "Manual & Voice Entry • Balance: ₹2,200", false, false, null, Icons.Default.AccountCircle)
         )
     }
 
@@ -115,7 +115,7 @@ fun WalletsAndAccountsScreen(
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.AccountBalance, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Home, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Bank & UPI Linked Accounts", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
@@ -123,7 +123,7 @@ fun WalletsAndAccountsScreen(
             items(accounts.filter { it.isBankOrUpi }) { acc -> AccountCardRow(acc) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.CreditCard, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Star, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Credit Cards & Wallets", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
@@ -164,7 +164,7 @@ fun WalletsAndAccountsScreen(
                                         subtitle = "Auto-tracked via SMS • Balance: ₹${newBalance.ifBlank { "0" }}",
                                         isBankOrUpi = true,
                                         isActiveBadge = true,
-                                        icon = Icons.Default.AccountBalance
+                                        icon = Icons.Default.Home
                                     )
                                 )
                                 newBankName = ""; newLast4 = ""; newBalance = ""

@@ -378,9 +378,9 @@ private fun WalletLedgerMainShell(
                 ) {
                     val navItems = listOf(
                         Triple(0, "Home", Icons.Rounded.Home),
-                        Triple(1, "Entries", Icons.Rounded.ReceiptLong),
-                        Triple(2, "Scan", Icons.Rounded.QrCodeScanner),
-                        Triple(3, "Alerts", Icons.Rounded.NotificationsActive),
+                        Triple(1, "Entries", Icons.Rounded.List),
+                        Triple(2, "Scan", Icons.Rounded.AddCircle),
+                        Triple(3, "Alerts", Icons.Rounded.Notifications),
                         Triple(4, "Settings", Icons.Rounded.Settings)
                     )
                     navItems.forEach { (idx, label, icon) ->

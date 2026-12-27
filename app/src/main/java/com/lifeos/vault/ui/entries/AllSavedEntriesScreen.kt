@@ -65,10 +65,10 @@ fun AllSavedEntriesScreen(
             Text("Saved Entries (${filtered.size})", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Row {
                 IconButton(onClick = onPickBillPhoto) {
-                    Icon(Icons.Default.AddAPhoto, "Import Bill", tint = EmeraldPrimary)
+                    Icon(Icons.Default.AddCircle, "Import Bill", tint = EmeraldPrimary)
                 }
                 IconButton(onClick = { onExport(ExportFormat.PDF) }) {
-                    Icon(Icons.Default.PictureAsPdf, "Export PDF", tint = EmeraldPrimary)
+                    Icon(Icons.Default.Share, "Export PDF", tint = EmeraldPrimary)
                 }
             }
         }
@@ -141,7 +141,7 @@ fun AllSavedEntriesScreen(
                             modifier = Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(EmeraldBadgeBg),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.ReceiptLong, null, tint = EmeraldPrimary, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.List, null, tint = EmeraldPrimary, modifier = Modifier.size(22.dp))
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {

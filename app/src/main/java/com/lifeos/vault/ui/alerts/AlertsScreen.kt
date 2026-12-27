@@ -189,7 +189,7 @@ fun AlertsScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = if (item.isUdhar) Icons.Default.Handshake else Icons.Default.VerifiedUser,
+                                imageVector = if (item.isUdhar) Icons.Default.Person else Icons.Default.CheckCircle,
                                 contentDescription = null,
                                 tint = EmeraldPrimary,
                                 modifier = Modifier.size(22.dp)
@@ -215,7 +215,7 @@ fun AlertsScreen(
                                     border = BorderStroke(1.dp, EmeraldPrimary.copy(alpha = 0.6f))
                                 ) {
                                     Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Chat, null, tint = EmeraldPrimary, modifier = Modifier.size(14.dp))
+                                        Icon(Icons.Default.Send, null, tint = EmeraldPrimary, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text("Remind on WhatsApp", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     }

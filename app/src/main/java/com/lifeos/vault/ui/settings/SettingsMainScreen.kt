@@ -98,7 +98,7 @@ fun SettingsMainScreen(
             ) {
                 Text("Settings", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 IconButton(onClick = onOpenLanguagePicker) {
-                    Icon(Icons.Default.Translate, "Language", tint = EmeraldPrimary)
+                    Icon(Icons.Default.Info, "Language", tint = EmeraldPrimary)
                 }
             }
         },
@@ -137,32 +137,32 @@ fun SettingsMainScreen(
             }
             item {
                 SettingsGroupCard("Security & Privacy") {
-                    SettingsToggleRow(Icons.Default.Fingerprint, "Biometric & AES-256 Vault Lock", "Secure hardware-level vault protection", appLockEnabled, onToggleAppLock)
+                    SettingsToggleRow(Icons.Default.Lock, "Biometric & AES-256 Vault Lock", "Secure hardware-level vault protection", appLockEnabled, onToggleAppLock)
                     HorizontalDivider(color = CardBorder)
-                    SettingsToggleRow(Icons.Default.CleaningServices, "Post-Encryption Gallery Auto-Cleanup", "Delete original photos after encrypted storage", galleryCleanupOn) { galleryCleanupOn = it }
+                    SettingsToggleRow(Icons.Default.Delete, "Post-Encryption Gallery Auto-Cleanup", "Delete original photos after encrypted storage", galleryCleanupOn) { galleryCleanupOn = it }
                 }
             }
             item {
                 SettingsGroupCard("Automation & Alerts") {
-                    SettingsNavRow(Icons.Default.Chat, "WhatsApp & Alert Triggers", "Daily 9:00 PM • Reminders & Reports", Color(0xFF25D366), onClick = onOpenWhatsAppTriggers)
+                    SettingsNavRow(Icons.Default.Send, "WhatsApp & Alert Triggers", "Daily 9:00 PM • Reminders & Reports", Color(0xFF25D366), onClick = onOpenWhatsAppTriggers)
                     HorizontalDivider(color = CardBorder)
-                    SettingsToggleRow(Icons.Default.Sms, "Zero-Server SMS & UPI Parser", "Locally auto-log bank, UPI, and debit notifications", smsParserOn) { smsParserOn = it }
+                    SettingsToggleRow(Icons.Default.Email, "Zero-Server SMS & UPI Parser", "Locally auto-log bank, UPI, and debit notifications", smsParserOn) { smsParserOn = it }
                     HorizontalDivider(color = CardBorder)
-                    SettingsNavRow(Icons.Default.Mic, "Lock-Screen Voice Logger", "Hands-free voice entries from lock screen") { }
+                    SettingsNavRow(Icons.Default.Call, "Lock-Screen Voice Logger", "Hands-free voice entries from lock screen") { }
                 }
             }
             item {
                 SettingsGroupCard("Accounts & Categories") {
-                    SettingsNavRow(Icons.Default.AccountBalanceWallet, "Manage Wallets & Bank Accounts", "Offline local labels • UPI, Bank, Cards & Cash", onClick = onOpenWallets)
+                    SettingsNavRow(Icons.Default.AccountCircle, "Manage Wallets & Bank Accounts", "Offline local labels • UPI, Bank, Cards & Cash", onClick = onOpenWallets)
                     HorizontalDivider(color = CardBorder)
-                    SettingsNavRow(Icons.Default.Translate, "App Language (10 Languages + RTL)", "Change interface & voice prompt language", onClick = onOpenLanguagePicker)
+                    SettingsNavRow(Icons.Default.Info, "App Language (10 Languages + RTL)", "Change interface & voice prompt language", onClick = onOpenLanguagePicker)
                 }
             }
             item {
                 SettingsGroupCard("Data & Backup") {
-                    SettingsNavRow(Icons.Default.CloudUpload, "Encrypted Backup & Phone Transfer (.enc)", "Zero-cloud offline backup & recovery", onClick = onCreatePrivateBackup)
+                    SettingsNavRow(Icons.Default.Refresh, "Encrypted Backup & Phone Transfer (.enc)", "Zero-cloud offline backup & recovery", onClick = onCreatePrivateBackup)
                     HorizontalDivider(color = CardBorder)
-                    SettingsNavRow(Icons.Default.PictureAsPdf, "Multi-Format Export (PDF, CSV, TXT)", "Export statements to Downloads/Wallet_Ledger_Exports/", onClick = { showExportDialog = true })
+                    SettingsNavRow(Icons.Default.Share, "Multi-Format Export (PDF, CSV, TXT)", "Export statements to Downloads/Wallet_Ledger_Exports/", onClick = { showExportDialog = true })
                 }
             }
             item {
@@ -171,7 +171,7 @@ fun SettingsMainScreen(
                     HorizontalDivider(color = CardBorder)
                     SettingsNavRow(Icons.Default.Info, "App Version 1.0.0 (Offline Vault)", "All systems up to date", trailingText = "v1.0.0") { }
                     HorizontalDivider(color = CardBorder)
-                    SettingsNavRow(Icons.Default.DeleteForever, "Reset Local Data", "Permanently wipe all encrypted local data", DangerRed, DangerRed) { showResetConfirm = true }
+                    SettingsNavRow(Icons.Default.Delete, "Reset Local Data", "Permanently wipe all encrypted local data", DangerRed, DangerRed) { showResetConfirm = true }
                 }
             }
         }
