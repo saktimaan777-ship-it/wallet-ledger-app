@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.dp
 import com.lifeos.vault.LifeOsApplication
 import com.lifeos.vault.data.db.RecordEntity
 import kotlinx.coroutines.launch
-import java.util.Locale
 import kotlin.math.abs
 
 class LockScreenDropBoxActivity : ComponentActivity() {
@@ -111,7 +110,7 @@ class LockScreenDropBoxActivity : ComponentActivity() {
                                     status = if (modType == "UDHAR") "PENDING_UDHAR" else "SETTLED"
                                 )
                             )
-                            playConfirmFeedback("Data feeded: $cleanedNote (INR$parsedAmt)")
+                            detectedSymbol = "Data feeded: $cleanedNote (INR$parsedAmt)"; android.widget.Toast.makeText(this@LockScreenDropBoxActivity, "Data feeded: $cleanedNote (INR$parsedAmt)", android.widget.Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
