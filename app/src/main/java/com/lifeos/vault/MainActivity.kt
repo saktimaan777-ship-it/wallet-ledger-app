@@ -59,6 +59,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -377,11 +378,11 @@ private fun WalletLedgerMainShell(
                     contentColor = androidx.compose.ui.graphics.Color(0xFF10B981)
                 ) {
                     val navItems = listOf(
-                        Triple(0, "Home", Icons.Rounded.Home),
-                        Triple(1, "Entries", Icons.Rounded.List),
-                        Triple(2, "Scan", Icons.Rounded.AddCircle),
-                        Triple(3, "Alerts", Icons.Rounded.Notifications),
-                        Triple(4, "Settings", Icons.Rounded.Settings)
+                        Triple(0, "Home", Icons.Default.Home),
+                        Triple(1, "Entries", Icons.Default.List),
+                        Triple(2, "Scan", Icons.Default.AddCircle),
+                        Triple(3, "Alerts", Icons.Default.Notifications),
+                        Triple(4, "Settings", Icons.Default.Settings)
                     )
                     navItems.forEach { (idx, label, icon) ->
                         NavigationBarItem(
