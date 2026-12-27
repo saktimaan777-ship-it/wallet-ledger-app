@@ -85,7 +85,21 @@ fun LedgerHomeScreen(
                     Box(
                         modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(EmeraldPrimary),
                         contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Default.AccountCircle, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+                    ) { val homeCtx = androidx.compose.ui.platform.LocalContext.current
+                        val homeProfileFile = remember { java.io.File(homeCtx.filesDir, "user_profile.jpg") }
+                        val homeProfileBmp = remember(homeProfileFile.lastModified()) {
+                            if (homeProfileFile.exists()) android.graphics.BitmapFactory.decodeFile(homeProfileFile.absolutePath) else null
+                        }
+                        if (homeProfileBmp != null) {
+                            androidx.compose.foundation.Image(
+                                bitmap = androidx.compose.ui.graphics.asImageBitmap(homeProfileBmp),
+                                contentDescription = "User Profile",
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(Icons.Default.AccountCircle, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        } }
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text("Wallet Ledger", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -96,15 +110,54 @@ fun LedgerHomeScreen(
                     IconButton(onClick = { showAiDialog = true }) {
                         Icon(Icons.Default.Star, "Ask AI", tint = EmeraldPrimary)
                     }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, "Settings", tint = TextSecondary)
-                    }
+                    
                 }
             }
         }
 
-        // 2. Hero Balance & Monthly Spend Card
+        // 2. Hero Balance & Monthly Spend Card with Month Selector & Direct Filters
         item {
+            val ymFmt = remember { java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.getDefault()) }
+            val currentMonthStr = remember(summary.yearMonth) {
+                summary.yearMonth.ifBlank { ymFmt.format(java.util.Date()) }
+            }
+            var selectedMonth by remember(currentMonthStr) { mutableStateOf(currentMonthStr) }
+            var showMonthMenu by remember { mutableStateOf(false) }
+
+            val monthOptions = remember(records, currentMonthStr) {
+                val set = linkedSetOf(currentMonthStr)
+                val cal = java.util.Calendar.getInstance()
+                repeat(12) {
+                    set.add(ymFmt.format(cal.time))
+                    cal.add(java.util.Calendar.MONTH, -1)
+                }
+                records.forEach { r ->
+                    runCatching { set.add(ymFmt.format(java.util.Date(r.createdAt))) }
+                }
+                set.toList()
+            }
+
+            val monthRecords = remember(records, selectedMonth) {
+                records.filter { r ->
+                    runCatching { ymFmt.format(java.util.Date(r.createdAt)) == selectedMonth }.getOrDefault(false)
+                }
+            }
+            val displaySpend = if (selectedMonth == currentMonthStr) {
+                summary.totalSpend.toInt()
+            } else {
+                monthRecords.filter { !it.moduleType.equals("INCOME", true) }.sumOf { it.amount }.toInt()
+            }
+            val displayIncome = if (selectedMonth == currentMonthStr) {
+                summary.totalIncome.toInt()
+            } else {
+                monthRecords.filter { it.moduleType.equals("INCOME", true) }.sumOf { it.amount }.toInt()
+            }
+            val displayCount = if (selectedMonth == currentMonthStr && monthRecords.isEmpty()) {
+                records.size
+            } else {
+                monthRecords.size
+            }
+
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(1.dp, CardBorder),
@@ -115,19 +168,73 @@ fun LedgerHomeScreen(
                 )
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Monthly Spend (${summary.yearMonth})", color = TextSecondary, fontSize = 12.sp)
-                        Surface(shape = CircleShape, color = EmeraldBadgeBg) {
-                            Text("${records.size} Entries", color = EmeraldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box {
+                            Surface(
+                                onClick = { showMonthMenu = true },
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xFF0E1714),
+                                border = BorderStroke(1.dp, CardBorder)
+                            ) {
+                                Text(
+                                    "Monthly Spend ($selectedMonth) ▾",
+                                    color = TextSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showMonthMenu,
+                                onDismissRequest = { showMonthMenu = false }
+                            ) {
+                                monthOptions.forEach { mOpt ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = if (mOpt == currentMonthStr) "$mOpt (Current)" else mOpt,
+                                                fontWeight = if (mOpt == selectedMonth) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        onClick = {
+                                            selectedMonth = mOpt
+                                            showMonthMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        Surface(
+                            onClick = { onOpenEntries("All") },
+                            shape = CircleShape,
+                            color = EmeraldBadgeBg
+                        ) {
+                            Text(
+                                "$displayCount Entries",
+                                color = EmeraldPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
                         }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text("₹${summary.totalSpend.toInt()}", color = TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("₹$displaySpend", color = TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                     Spacer(modifier = Modifier.height(14.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SummaryMiniPill("Income", "₹${summary.totalIncome.toInt()}", EmeraldPrimary, Modifier.weight(1f))
+                        SummaryMiniPill("Income", "₹$displayIncome", EmeraldPrimary, Modifier.weight(1f))
                         SummaryMiniPill("Cash Wallet", "₹${summary.cashBalance.toInt()}", TextPrimary, Modifier.weight(1f))
-                        SummaryMiniPill("Udhar Due", "₹${summary.pendingUdhar.toInt()}", Color(0xFFF59E0B), Modifier.weight(1f))
+                        SummaryMiniPill(
+                            label = "Udhar Due",
+                            value = "₹${summary.pendingUdhar.toInt()}",
+                            valueColor = Color(0xFFF59E0B),
+                            modifier = Modifier.weight(1f),
+                            onClick = { onOpenEntries("UDHAR_DUE") }
+                        )
                     }
                 }
             }
@@ -225,8 +332,9 @@ fun LedgerHomeScreen(
 }
 
 @Composable
-private fun SummaryMiniPill(label: String, value: String, valueColor: Color, modifier: Modifier) {
-    Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF0E1714), modifier = modifier) {
+private fun SummaryMiniPill(label: String, value: String, valueColor: Color, modifier: Modifier, onClick: (() -> Unit)? = null) {
+    val clickMod = if (onClick != null) modifier.clickable { onClick() } else modifier
+    Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF0E1714), modifier = clickMod) {
         Column(modifier = Modifier.padding(10.dp)) {
             Text(label, color = TextSecondary, fontSize = 10.sp)
             Spacer(modifier = Modifier.height(2.dp))

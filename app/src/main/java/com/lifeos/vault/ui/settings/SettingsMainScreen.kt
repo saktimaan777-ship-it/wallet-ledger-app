@@ -125,7 +125,48 @@ fun SettingsMainScreen(
                         Box(
                             modifier = Modifier.size(48.dp).clip(CircleShape).background(EmeraldBadgeBg),
                             contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Default.Person, null, tint = EmeraldPrimary, modifier = Modifier.size(28.dp)) }
+                        ) { val ctx = androidx.compose.ui.platform.LocalContext.current
+                                var avatarTick by remember { mutableIntStateOf(0) }
+                                val profileFile = remember(avatarTick) { java.io.File(ctx.filesDir, "user_profile.jpg") }
+                                val profileBmp = remember(avatarTick, profileFile.lastModified()) {
+                                    if (profileFile.exists()) android.graphics.BitmapFactory.decodeFile(profileFile.absolutePath) else null
+                                }
+                                val avatarPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+                                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+                                ) { uri ->
+                                    if (uri != null) {
+                                        runCatching {
+                                            ctx.contentResolver.openInputStream(uri)?.use { inp ->
+                                                java.io.FileOutputStream(profileFile).use { out -> inp.copyTo(out) }
+                                            }
+                                            avatarTick++
+                                            android.widget.Toast.makeText(ctx, "Profile photo updated!", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clickable {
+                                            avatarPicker.launch(
+                                                androidx.activity.result.PickVisualMediaRequest(
+                                                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                                                )
+                                            )
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (profileBmp != null) {
+                                        androidx.compose.foundation.Image(
+                                            bitmap = androidx.compose.ui.graphics.asImageBitmap(profileBmp),
+                                            contentDescription = "User Photo",
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Icon(Icons.Default.Person, "Upload Photo", tint = EmeraldPrimary, modifier = Modifier.size(28.dp))
+                                    }
+                                } }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Wallet Ledger Vault", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
