@@ -153,15 +153,16 @@ fun LedgerHomeScreen(
                 pair.forEach { item ->
                     Surface(
                         onClick = {
-                        val fKey = when (item.key.lowercase()) {
-                            "warranty" -> "WARRANTY"
-                            "udhar" -> "UDHAR"
-                            "bills" -> "BILL"
-                            "medicine" -> "MEDICINE"
-                            "emi" -> "EMI"
-                            "fuel" -> "FUEL"
-                            "returns" -> "REFUND"
-                            "tax" -> "TAX_80C"
+                        val t = item.title.lowercase()
+                        val fKey = when {
+                            t.contains("warranty") -> "WARRANTY"
+                            t.contains("udhar") -> "UDHAR"
+                            t.contains("bill") -> "BILL"
+                            t.contains("medicine") -> "MEDICINE"
+                            t.contains("emi") -> "EMI"
+                            t.contains("fuel") -> "FUEL"
+                            t.contains("return") || t.contains("refund") -> "REFUND"
+                            t.contains("tax") || t.contains("80c") -> "TAX_80C"
                             else -> "All"
                         }
                         onOpenEntries(fKey)
