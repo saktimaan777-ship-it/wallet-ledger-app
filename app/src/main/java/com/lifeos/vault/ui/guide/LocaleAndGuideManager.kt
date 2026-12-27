@@ -96,11 +96,6 @@ object LocaleAndGuideManager {
         LanguageOption("nl", "Nederlands", "Dutch", false)
     )
 
-    fun isRtlLanguage(tag: String): Boolean {
-        val clean = tag.lowercase(Locale.getDefault())
-        return clean.startsWith("ar") || clean.startsWith("ur") || clean.startsWith("fa") || clean == "pnb"
-    }
-
     fun isRtlLanguage(tag: String): Boolean = tag == "ar" || tag == "ur"
 
     fun getTtsLocale(tag: String): Locale = when (tag) {

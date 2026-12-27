@@ -207,6 +207,7 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+        }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIncomingShareIntent(intent)
@@ -994,6 +995,5 @@ private fun SettingsAndSecurityTabScreen(
             },
             bottomBar = {}
         )
-                }
-}
+    }
 }
