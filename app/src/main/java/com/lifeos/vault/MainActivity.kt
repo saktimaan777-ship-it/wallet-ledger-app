@@ -523,7 +523,8 @@ private fun WalletLedgerMainShell(
                     records = recentRecords,
                     onPickBillPhoto = { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onExport = { triggerExport(it) },
-                    onShareRecord = { rec -> EncryptedBackupManager.dispatchReminderShare(context, rec) }
+                    onShareRecord = { rec -> EncryptedBackupManager.dispatchReminderShare(context, rec) },
+                            initialFilter = entriesFilter
                 )
                 2 -> com.lifeos.vault.ui.scanner.SmartCaptureScreen(
                     padding = innerPadding,
