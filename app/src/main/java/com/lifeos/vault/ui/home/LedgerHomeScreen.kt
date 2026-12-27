@@ -125,6 +125,14 @@ fun LedgerHomeScreen(
             var selectedMonth by remember(currentMonthStr) { mutableStateOf(currentMonthStr) }
             var showMonthMenu by remember { mutableStateOf(false) }
 
+            fun recordMonthOf(r: RecordEntity): String = runCatching {
+                val f = r.javaClass.declaredFields.firstOrNull {
+                    it.name in listOf("timestamp", "createdAt", "dateMillis", "updatedAt")
+                }?.apply { isAccessible = true }
+                val ts = (f?.get(r) as? Long) ?: System.currentTimeMillis()
+                ymFmt.format(java.util.Date(ts))
+            }.getOrDefault(currentMonthStr)
+
             val monthOptions = remember(records, currentMonthStr) {
                 val set = linkedSetOf(currentMonthStr)
                 val cal = java.util.Calendar.getInstance()
@@ -137,14 +145,6 @@ fun LedgerHomeScreen(
                 }
                 set.toList()
             }
-
-            fun recordMonthOf(r: RecordEntity): String = runCatching {
-                val f = r.javaClass.declaredFields.firstOrNull {
-                    it.name in listOf("timestamp", "createdAt", "dateMillis", "updatedAt")
-                }?.apply { isAccessible = true }
-                val ts = (f?.get(r) as? Long) ?: System.currentTimeMillis()
-                ymFmt.format(java.util.Date(ts))
-            }.getOrDefault(currentMonthStr)
 
             val monthRecords = remember(records, selectedMonth) {
                 records.filter { r -> recordMonthOf(r) == selectedMonth }
