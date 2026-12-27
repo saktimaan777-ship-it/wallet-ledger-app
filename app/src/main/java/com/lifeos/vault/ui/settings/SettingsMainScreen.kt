@@ -87,6 +87,8 @@ fun SettingsMainScreen(
     var smsParserOn by remember { mutableStateOf(true) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
+    var infoDialogTitle by remember { mutableStateOf<String?>(null) }
+    var infoDialogBody by remember { mutableStateOf("") }
 
     Scaffold(
         containerColor = BgDark,
@@ -167,9 +169,15 @@ fun SettingsMainScreen(
             }
             item {
                 SettingsGroupCard("App Info & Support") {
-                    SettingsNavRow(Icons.Default.Lock, "Privacy Policy & Zero-Server Guarantee", "100% offline, private, zero data collection") { }
+                    SettingsNavRow(Icons.Default.Lock, "Privacy Policy & Zero-Server Guarantee", "100% offline, private, zero data collection") {
+                        infoDialogTitle = "Privacy Policy & Zero-Server Guarantee"
+                        infoDialogBody = "• 100% Offline Vault: All bills, receipts, voice notes, and ledger records stay strictly on your phone.\n• AES-256 Encryption: Attached photos and backups are encrypted locally with Android Keystore.\n• Zero Cloud / Zero Tracking: No analytics, no ad SDKs, and no bank/UPI PINs are ever requested or uploaded."
+                    }
                     HorizontalDivider(color = CardBorder)
-                    SettingsNavRow(Icons.Default.Info, "App Version 1.0.0 (Offline Vault)", "All systems up to date", trailingText = "v1.0.0") { }
+                    SettingsNavRow(Icons.Default.Info, "App Version 1.0.0 (Offline Vault)", "All systems up to date", trailingText = "v1.0.0") {
+                        infoDialogTitle = "Wallet Ledger • v1.0.0 (Offline AI)"
+                        infoDialogBody = "• Engine: Offline ML Kit OCR + Local AI Payment & Category Classifier\n• Storage: Encrypted Room SQLite + Private File Vault\n• Support: Use the (?) Guide button on the top bar anytime for module help or encrypted backup recovery."
+                    }
                     HorizontalDivider(color = CardBorder)
                     SettingsNavRow(Icons.Default.Delete, "Reset Local Data", "Permanently wipe all encrypted local data", DangerRed, DangerRed) { showResetConfirm = true }
                 }
@@ -198,7 +206,21 @@ fun SettingsMainScreen(
             )
         }
 
-        if (showResetConfirm) {
+        infoDialogTitle?.let { dlgTitle ->
+        AlertDialog(
+            onDismissRequest = { infoDialogTitle = null },
+            containerColor = CardDark,
+            title = { Text(dlgTitle, color = EmeraldPrimary, fontWeight = FontWeight.Bold) },
+            text = { Text(infoDialogBody, color = TextPrimary, fontSize = 13.sp, lineHeight = 19.sp) },
+            confirmButton = {
+                TextButton(onClick = { infoDialogTitle = null }) {
+                    Text("Got It", color = EmeraldPrimary, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
+    if (showResetConfirm) {
             AlertDialog(
                 onDismissRequest = { showResetConfirm = false },
                 containerColor = CardDark,

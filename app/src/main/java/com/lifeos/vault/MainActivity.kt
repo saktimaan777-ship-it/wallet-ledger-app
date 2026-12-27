@@ -1,6 +1,17 @@
 package com.lifeos.vault
 
 import android.content.Intent
+import java.io.File
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import com.lifeos.vault.data.ocr.PaymentModeDetector
 import android.net.Uri
@@ -344,6 +355,23 @@ private fun WalletLedgerMainShell(
         Toast.makeText(context, resultMsg, Toast.LENGTH_LONG).show()
     }
 
+    val avatarFile = remember { File(context.filesDir, "profile_avatar.jpg") }
+    var avatarTick by remember { mutableStateOf(0) }
+    val profileBitmap = remember(avatarTick) {
+        if (avatarFile.exists()) runCatching { BitmapFactory.decodeFile(avatarFile.absolutePath)?.asImageBitmap() }.getOrNull() else null
+    }
+    val profilePickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    avatarFile.outputStream().use { output -> input.copyTo(output) }
+                }
+                avatarTick++
+                Toast.makeText(context, "Profile photo updated!", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     val tabHistory = remember { mutableStateListOf<Int>() }
     var entriesFilter by remember { mutableStateOf("All") }
     var prefillCategory by remember { mutableStateOf("EXPENSE") }
@@ -380,7 +408,29 @@ private fun WalletLedgerMainShell(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Security, null, tint = Color(0xFF34D399), modifier = Modifier.size(22.dp))
+                        Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF14352B))
+                                    .clickable {
+                                        profilePickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (profileBitmap != null) {
+                                    Image(
+                                        bitmap = profileBitmap,
+                                        contentDescription = "Profile Photo",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                    )
+                                } else {
+                                    Icon(Icons.Rounded.Security, "Add Photo", tint = Color(0xFF34D399), modifier = Modifier.size(20.dp))
+                                }
+                            }
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text("Wallet Ledger", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
