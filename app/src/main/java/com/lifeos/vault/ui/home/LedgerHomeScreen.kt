@@ -1,0 +1,239 @@
+package com.lifeos.vault.ui.home
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lifeos.vault.data.db.MonthlySummaryEntity
+import com.lifeos.vault.data.db.RecordEntity
+import com.lifeos.vault.ui.settings.*
+
+data class FeatureTileItem(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val badge: String? = null
+)
+
+@Composable
+fun LedgerHomeScreen(
+    padding: PaddingValues,
+    summary: MonthlySummaryEntity,
+    records: List<RecordEntity>,
+    expiringCount: Int,
+    onPickBillPhoto: () -> Unit,
+    onQuickAddEntry: () -> Unit,
+    onAskAi: (String) -> String,
+    onOpenScanner: () -> Unit,
+    onOpenEntries: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    var showAiDialog by remember { mutableStateOf(false) }
+    var aiQuery by remember { mutableStateOf("") }
+    var aiAnswer by remember { mutableStateOf("Apne bills, warranty, udhar ya kharche ke baare mein kuch bhi poochein (100% Offline).") }
+
+    val features = remember(records.size, expiringCount) {
+        listOf(
+            FeatureTileItem("warranty", "Warranty Vault", if (expiringCount > 0) "$expiringCount Expiring Soon" else "Active Protection", Icons.Default.VerifiedUser, if (expiringCount > 0) "$expiringCount" else null),
+            FeatureTileItem("udhar", "Udhar & Split", "₹${summary.pendingUdhar.toInt()} Pending", Icons.Default.Handshake),
+            FeatureTileItem("bills", "Bills & Utility", "Electricity, Gas, WiFi", Icons.Default.ReceiptLong),
+            FeatureTileItem("medicine", "Medicine Expiry", "Batch & Expiry Guard", Icons.Default.Medication),
+            FeatureTileItem("emi", "EMI & Subs", "Auto-Debit Reminders", Icons.Default.EventRepeat),
+            FeatureTileItem("fuel", "Fuel & Mileage", "Trip & Petrol Log", Icons.Default.LocalGasStation),
+            FeatureTileItem("refunds", "Return & Refunds", "₹${summary.pendingRefunds.toInt()} Tracked", Icons.Default.AssignmentReturn),
+            FeatureTileItem("tax", "Tax & 80C Vault", "Deductible Receipts", Icons.Default.RequestQuote),
+            FeatureTileItem("attendance", "Work & Attendance", "Shift & Duty Log", Icons.Default.Badge),
+            FeatureTileItem("gullak", "Gullak Savings", "Goal & Cash Stash", Icons.Default.Savings),
+            FeatureTileItem("ids", "ID & Doc Cards", "Encrypted Local Copies", Icons.Default.CreditCard)
+        )
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BgDark)
+            .padding(padding)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)
+    ) {
+        // 1. Top Header
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(EmeraldPrimary),
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Default.AccountBalanceWallet, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text("Wallet Ledger", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("🔒 AES-256 Offline Vault", color = EmeraldPrimary, fontSize = 11.sp)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    IconButton(onClick = { showAiDialog = true }) {
+                        Icon(Icons.Default.AutoAwesome, "Ask AI", tint = EmeraldPrimary)
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Default.Settings, "Settings", tint = TextSecondary)
+                    }
+                }
+            }
+        }
+
+        // 2. Hero Balance & Monthly Spend Card
+        item {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, CardBorder),
+                color = Color.Transparent,
+                modifier = Modifier.fillMaxWidth().background(
+                    Brush.linearGradient(listOf(Color(0xFF103127), Color(0xFF131C19))),
+                    RoundedCornerShape(20.dp)
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Monthly Spend (${summary.yearMonth})", color = TextSecondary, fontSize = 12.sp)
+                        Surface(shape = CircleShape, color = EmeraldBadgeBg) {
+                            Text("${records.size} Entries", color = EmeraldPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("₹${summary.totalSpend.toInt()}", color = TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SummaryMiniPill("Income", "₹${summary.totalIncome.toInt()}", EmeraldPrimary, Modifier.weight(1f))
+                        SummaryMiniPill("Cash Wallet", "₹${summary.cashBalance.toInt()}", TextPrimary, Modifier.weight(1f))
+                        SummaryMiniPill("Udhar Due", "₹${summary.pendingUdhar.toInt()}", Color(0xFFF59E0B), Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        // 3. Quick Actions Row
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickActionChip(Icons.Default.AddCircle, "Add Entry", EmeraldPrimary, Modifier.weight(1f), onQuickAddEntry)
+                QuickActionChip(Icons.Default.QrCodeScanner, "Smart Scan", EmeraldPrimary, Modifier.weight(1f), onOpenScanner)
+                QuickActionChip(Icons.Default.PhotoLibrary, "Gallery Bill", EmeraldPrimary, Modifier.weight(1f), onPickBillPhoto)
+                QuickActionChip(Icons.Default.FolderOpen, "All Entries", EmeraldPrimary, Modifier.weight(1f), onOpenEntries)
+            }
+        }
+
+        // 4. Smart Modules Grid (2 Columns)
+        item {
+            Text("Smart Vault Modules", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        items(features.chunked(2).size) { rowIndex ->
+            val pair = features.chunked(2)[rowIndex]
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { item ->
+                    Surface(
+                        onClick = onOpenEntries,
+                        shape = RoundedCornerShape(16.dp),
+                        color = CardDark,
+                        border = BorderStroke(1.dp, CardBorder),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Box(
+                                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(EmeraldBadgeBg),
+                                    contentAlignment = Alignment.Center
+                                ) { Icon(item.icon, null, tint = EmeraldPrimary, modifier = Modifier.size(20.dp)) }
+                                if (item.badge != null) {
+                                    Surface(shape = CircleShape, color = Color(0xFF2E2210)) {
+                                        Text(item.badge, color = Color(0xFFF59E0B), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(item.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(item.subtitle, color = TextSecondary, fontSize = 11.sp, maxLines = 1)
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+    }
+
+    if (showAiDialog) {
+        AlertDialog(
+            onDismissRequest = { showAiDialog = false },
+            containerColor = CardDark,
+            title = { Text("Ask Offline Vault AI", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(aiAnswer, color = EmeraldPrimary, fontSize = 13.sp)
+                    OutlinedTextField(
+                        value = aiQuery,
+                        onValueChange = { aiQuery = it },
+                        label = { Text("e.g. Total spend or Sony warranty?") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { if (aiQuery.isNotBlank()) aiAnswer = onAskAi(aiQuery) },
+                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
+                ) { Text("Ask", color = Color.White) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAiDialog = false }) { Text("Close", color = TextSecondary) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SummaryMiniPill(label: String, value: String, valueColor: Color, modifier: Modifier) {
+    Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF0E1714), modifier = modifier) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Text(label, color = TextSecondary, fontSize = 10.sp)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(value, color = valueColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun QuickActionChip(icon: ImageVector, label: String, tint: Color, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = CardDark,
+        border = BorderStroke(1.dp, CardBorder),
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(label, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}

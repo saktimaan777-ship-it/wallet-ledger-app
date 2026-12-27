@@ -372,47 +372,84 @@ private fun WalletLedgerMainShell(
                 ) { Icon(Icons.Rounded.Mic, "Gesture Pad") }
             },
             bottomBar = {
-                NavigationBar {
-                    NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Rounded.Home, null) }, label = { Text(ui.home) })
-                    NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Rounded.Mic, null) }, label = { Text(ui.gesture) })
-                    NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Rounded.AccountBalanceWallet, null) }, label = { Text(ui.vault) })
-                    NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 }, icon = { Icon(Icons.Rounded.Assessment, null) }, label = { Text(ui.settings) })
+                NavigationBar(
+                    containerColor = androidx.compose.ui.graphics.Color(0xFF0E1512),
+                    contentColor = androidx.compose.ui.graphics.Color(0xFF10B981)
+                ) {
+                    val navItems = listOf(
+                        Triple(0, "Home", Icons.Rounded.Home),
+                        Triple(1, "Entries", Icons.Rounded.ReceiptLong),
+                        Triple(2, "Scan", Icons.Rounded.QrCodeScanner),
+                        Triple(3, "Alerts", Icons.Rounded.NotificationsActive),
+                        Triple(4, "Settings", Icons.Rounded.Settings)
+                    )
+                    navItems.forEach { (idx, label, icon) ->
+                        NavigationBarItem(
+                            selected = selectedTab == idx,
+                            onClick = { selectedTab = idx },
+                            icon = { Icon(icon, contentDescription = label) },
+                            label = { Text(label, maxLines = 1) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = androidx.compose.ui.graphics.Color(0xFF10B981),
+                                selectedTextColor = androidx.compose.ui.graphics.Color(0xFF10B981),
+                                indicatorColor = androidx.compose.ui.graphics.Color(0xFF14352B),
+                                unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF9CA3AF),
+                                unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF9CA3AF)
+                            )
+                        )
+                    }
                 }
             }
         ) { innerPadding ->
             when (selectedTab) {
-                0 -> HomeTabScreen(
+                0 -> com.lifeos.vault.ui.home.LedgerHomeScreen(
                     padding = innerPadding,
-                    ui = ui,
                     summary = liveSummary ?: MonthlySummaryEntity(currentYearMonth),
                     records = recentRecords,
                     expiringCount = expiringRecords.size,
                     onPickBillPhoto = { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onQuickAddEntry = { showQuickAddDialog = true },
                     onAskAi = { q -> OfflineAiQaEngine.answerQuery(q, liveSummary ?: MonthlySummaryEntity(currentYearMonth), recentRecords, container.dao) },
-                    onShareRecord = { rec -> EncryptedBackupManager.dispatchReminderShare(context, rec) },
-                    onShowGuide = { activeGuide = LocaleAndGuideManager.getGuide(it, selectedLangTag) }
+                    onOpenScanner = { selectedTab = 2 },
+                    onOpenEntries = { selectedTab = 1 },
+                    onOpenSettings = { selectedTab = 4 }
                 )
-                1 -> VoiceGestureTabScreen(innerPadding, ui,
-                    { context.startActivity(Intent(context, LockScreenDropBoxActivity::class.java)) },
-                    { activeGuide = LocaleAndGuideManager.getGuide("lock_voice", selectedLangTag) }
+                1 -> com.lifeos.vault.ui.entries.AllSavedEntriesScreen(
+                    padding = innerPadding,
+                    records = recentRecords,
+                    onPickBillPhoto = { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onExport = { triggerExport(it) },
+                    onShareRecord = { rec -> EncryptedBackupManager.dispatchReminderShare(context, rec) }
                 )
-                2 -> VaultTabScreen(innerPadding, ui, recentRecords,
-                    { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    { triggerExport(it) }
+                2 -> com.lifeos.vault.ui.scanner.SmartCaptureScreen(
+                    padding = innerPadding,
+                    onPickBillPhoto = { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onQuickAddEntry = { showQuickAddDialog = true },
+                    onOpenLockScreenVoice = { context.startActivity(Intent(context, LockScreenDropBoxActivity::class.java)) }
                 )
-                3 -> SettingsAndSecurityTabScreen(innerPadding, ui, appLockEnabled, container.cryptoProvider.getEncryptionAlgorithmLabel(),
-                    { desired ->
+                3 -> com.lifeos.vault.ui.alerts.AlertsScreen(
+                    padding = innerPadding,
+                    records = recentRecords,
+                    expiringRecords = expiringRecords,
+                    onOpenSettings = { selectedTab = 4 },
+                    onShareRecord = { rec -> EncryptedBackupManager.dispatchReminderShare(context, rec) }
+                )
+                4 -> SettingsAndSecurityTabScreen(
+                    padding = innerPadding,
+                    ui = ui,
+                    appLockEnabled = appLockEnabled,
+                    cryptoLabel = container.cryptoProvider.getEncryptionAlgorithmLabel(),
+                    onToggleAppLock = { desired ->
                         if (desired && !AppLockHelper.canAuthenticate(activity)) activeGuide = LocaleAndGuideManager.getGuide("app_lock", selectedLangTag)
                         else { appLockEnabled = desired; container.snapshotStore.setAppLockEnabled(desired) }
                     },
-                    { showLanguageDialog = true },
-                    { triggerExport(it) },
-                    {
+                    onOpenLanguagePicker = { showLanguageDialog = true },
+                    onExport = { triggerExport(it) },
+                    onCreatePrivateBackup = {
                         val msg = EncryptedBackupManager.createPrivateEncryptedArchive(context, recentRecords)
                         Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                     },
-                    { activeGuide = LocaleAndGuideManager.getGuide(it, selectedLangTag) }
+                    onShowGuide = { activeGuide = LocaleAndGuideManager.getGuide(it, selectedLangTag) }
                 )
             }
         }
