@@ -59,7 +59,7 @@ fun SmartCaptureScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val dao = remember { AppDatabase.create(context).dao() }
+    val dao = remember { AppDatabase.create(context).lifeOsDao() }
 
     var selectedMode by remember { mutableStateOf("Multi-Shot Bill & Warranty") }
     val modes = listOf("Multi-Shot Bill & Warranty", "UPI QR Pay", "Serial / IMEI OCR")

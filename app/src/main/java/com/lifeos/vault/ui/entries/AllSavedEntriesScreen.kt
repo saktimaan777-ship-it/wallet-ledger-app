@@ -51,7 +51,7 @@ fun AllSavedEntriesScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val dao = remember { AppDatabase.create(context).dao() }
+    val dao = remember { AppDatabase.create(context).lifeOsDao() }
 
     // Collapsible Multi-Filter State (Collapsed by default)
     var filterExpanded by remember { mutableStateOf(false) }
