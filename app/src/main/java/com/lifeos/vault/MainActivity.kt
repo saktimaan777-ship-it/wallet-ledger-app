@@ -415,12 +415,7 @@ private fun WalletLedgerMainShell(
                     expiringCount = expiringRecords.size,
                     onPickBillPhoto = { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onQuickAddEntry = { showQuickAddDialog = true },
-                    onAskAi = { q ->
-                                scope.launch {
-                                    val ans = OfflineAiQaEngine.answerQuery(q, liveSummary ?: MonthlySummaryEntity(currentYearMonth), recentRecords, container.dao)
-                                    snackbarHostState.showSnackbar(ans)
-                                }
-                            },
+                    onAskAi = { q -> OfflineAiQaEngine.answerQuery(q, liveSummary ?: MonthlySummaryEntity(currentYearMonth), recentRecords, container.dao) },
                     onOpenScanner = { selectedTab = 2 },
                     onOpenEntries = { selectedTab = 1 },
                     onOpenSettings = { selectedTab = 4 }
