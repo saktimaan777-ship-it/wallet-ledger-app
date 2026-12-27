@@ -1,6 +1,8 @@
 package com.lifeos.vault
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
+import com.lifeos.vault.data.ocr.PaymentModeDetector
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -342,6 +344,33 @@ private fun WalletLedgerMainShell(
         Toast.makeText(context, resultMsg, Toast.LENGTH_LONG).show()
     }
 
+    val tabHistory = remember { mutableStateListOf<Int>() }
+    var entriesFilter by remember { mutableStateOf("All") }
+    var prefillCategory by remember { mutableStateOf("EXPENSE") }
+    var prefillPayMode by remember { mutableStateOf("AUTO") }
+    var prefillTitle by remember { mutableStateOf("") }
+    var prefillAmount by remember { mutableStateOf("") }
+    var prefillExpiryDays by remember { mutableStateOf("") }
+    var prefillItems by remember { mutableStateOf("") }
+    var prefillTaxDeductible by remember { mutableStateOf(false) }
+    var scanDoubtBanner by remember { mutableStateOf<String?>(null) }
+
+    fun navigateToTab(target: Int, filter: String = "All") {
+        if (target == 1) entriesFilter = filter
+        if (selectedTab != target) {
+            tabHistory.add(selectedTab)
+            selectedTab = target
+        }
+    }
+
+    BackHandler(enabled = selectedTab != 0 || tabHistory.isNotEmpty()) {
+        if (tabHistory.isNotEmpty()) {
+            selectedTab = tabHistory.removeAt(tabHistory.lastIndex)
+        } else {
+            selectedTab = 0
+        }
+    }
+
     CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
         Scaffold(
             topBar = {
@@ -392,7 +421,7 @@ private fun WalletLedgerMainShell(
                     navItems.forEach { (idx, label, icon) ->
                         NavigationBarItem(
                             selected = selectedTab == idx,
-                            onClick = { selectedTab = idx },
+                            onClick = { navigateToTab(idx, "All") },
                             icon = { Icon(icon, contentDescription = label) },
                             label = { Text(label, maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(
@@ -511,79 +540,202 @@ private fun WalletLedgerMainShell(
         }
 
         if (showQuickAddDialog) {
-            val allModules = remember { listOf("EXPENSE", "INCOME", "BILL", "UDHAR", "MEDICINE", "FUEL", "ATTENDANCE", "UTILITY", "VOUCHER", "EMI", "GULLAK", "ID_CARD") }
-            val payModes = remember { listOf("UPI", "BANK", "CASH", "CARD") }
-            var entryType by remember { mutableStateOf("EXPENSE") }
-            var payMode by remember { mutableStateOf("UPI") }
-            var titleInput by remember { mutableStateOf("") }
-            var amountInput by remember { mutableStateOf("") }
-            var expiryDaysInput by remember { mutableStateOf("") }
-            var itemBreakdownInput by remember { mutableStateOf("") }
-            var isTaxDeductible by remember { mutableStateOf(false) }
+                val allModules = remember { listOf("EXPENSE", "INCOME", "BILL", "UDHAR", "MEDICINE", "FUEL", "ATTENDANCE", "VOUCHER", "EMI", "GULLAK", "ID_CARD") }
+                val payModes = remember { listOf("AUTO", "UPI", "BANK", "CASH", "CARD") }
+                var entryType by remember { mutableStateOf(prefillCategory) }
+                var payMode by remember { mutableStateOf(prefillPayMode) }
+                var titleInput by remember { mutableStateOf(prefillTitle) }
+                var amountInput by remember { mutableStateOf(prefillAmount) }
+                var expiryDaysInput by remember { mutableStateOf(prefillExpiryDays) }
+                var itemBreakdownInput by remember { mutableStateOf(prefillItems) }
+                var isTaxDeductible by remember { mutableStateOf(prefillTaxDeductible) }
+                var catExpanded by remember { mutableStateOf(false) }
+                var pmExpanded by remember { mutableStateOf(false) }
 
-            AlertDialog(
-                onDismissRequest = { showQuickAddDialog = false },
-                title = { Text(ui.addEntry) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            allModules.forEach { mod ->
-                                FilterChip(selected = entryType == mod, onClick = { entryType = mod }, label = { Text(mod) })
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            payModes.forEach { pm ->
-                                FilterChip(selected = payMode == pm, onClick = { payMode = pm }, label = { Text(pm) })
-                            }
-                        }
-                        OutlinedTextField(value = titleInput, onValueChange = { titleInput = it }, label = { Text("Title / Merchant / Person") }, singleLine = true)
-                        OutlinedTextField(value = amountInput, onValueChange = { amountInput = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text("Amount (INR)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                        OutlinedTextField(value = expiryDaysInput, onValueChange = { expiryDaysInput = it.filter { ch -> ch.isDigit() } }, label = { Text("Expiry / Due in Days (Optional)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                        OutlinedTextField(value = itemBreakdownInput, onValueChange = { itemBreakdownInput = it }, label = { Text("Order Items (e.g. Shoes:1250, Socks:250)") }, singleLine = true)
+                val aiPredictedMode = PaymentModeDetector.detectPaymentMode("$titleInput $itemBreakdownInput", fallback = "UPI")
+                val effectivePayMode = if (payMode == "AUTO") aiPredictedMode else payMode
+
+                AlertDialog(
+                    onDismissRequest = { showQuickAddDialog = false; scanDoubtBanner = null },
+                    containerColor = Color(0xFF0E1B16),
+                    shape = RoundedCornerShape(24.dp),
+                    title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = isTaxDeductible, onCheckedChange = { isTaxDeductible = it })
-                            Text("Tax-Deductible / Reimbursement", style = MaterialTheme.typography.labelMedium)
+                            Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFF10B981), modifier = Modifier.size(22.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(ui.addEntry, color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            scanDoubtBanner?.let { banner ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color(0xFF1E293B),
+                                    border = BorderStroke(1.dp, Color(0xFFFBBF24))
+                                ) {
+                                    Text(
+                                        text = banner,
+                                        color = Color(0xFFFBBF24),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(8.dp)
+                                    )
+                                }
+                            }
+
+                            // Row 1: Entry Category Dropdown
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = entryType,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Entry Category", color = Color(0xFF9CA3AF)) },
+                                    trailingIcon = {
+                                        IconButton(onClick = { catExpanded = !catExpanded }) {
+                                            Icon(Icons.Default.ArrowDropDown, "Select Category", tint = Color(0xFF10B981))
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                DropdownMenu(
+                                    expanded = catExpanded,
+                                    onDismissRequest = { catExpanded = false }
+                                ) {
+                                    allModules.forEach { mod ->
+                                        DropdownMenuItem(
+                                            text = { Text(mod, fontWeight = if (mod == entryType) FontWeight.Bold else FontWeight.Normal) },
+                                            onClick = {
+                                                entryType = mod
+                                                catExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Row 2: Payment Mode Dropdown (AI Auto-Detect + Manual Override)
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = if (payMode == "AUTO") "AI Auto-Detect ($aiPredictedMode)" else payMode,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Payment Mode (AI)", color = Color(0xFF10B981)) },
+                                    trailingIcon = {
+                                        IconButton(onClick = { pmExpanded = !pmExpanded }) {
+                                            Icon(Icons.Default.ArrowDropDown, "Select Payment Mode", tint = Color(0xFF10B981))
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                DropdownMenu(
+                                    expanded = pmExpanded,
+                                    onDismissRequest = { pmExpanded = false }
+                                ) {
+                                    payModes.forEach { pm ->
+                                        val label = if (pm == "AUTO") "AI Auto-Detect ($aiPredictedMode)" else pm
+                                        DropdownMenuItem(
+                                            text = { Text(label, fontWeight = if (pm == payMode) FontWeight.Bold else FontWeight.Normal) },
+                                            onClick = {
+                                                payMode = pm
+                                                pmExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = titleInput,
+                                onValueChange = { titleInput = it },
+                                label = { Text("Title / Merchant / Person") },
+                                shape = RoundedCornerShape(14.dp),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = amountInput,
+                                onValueChange = { amountInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                label = { Text("Amount (INR)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                shape = RoundedCornerShape(14.dp),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = expiryDaysInput,
+                                onValueChange = { expiryDaysInput = it.filter { ch -> ch.isDigit() } },
+                                label = { Text("Expiry / Due in Days (Optional)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                shape = RoundedCornerShape(14.dp),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = itemBreakdownInput,
+                                onValueChange = { itemBreakdownInput = it },
+                                label = { Text("Order Items (e.g. Shoes:1250, Socks:250)") },
+                                shape = RoundedCornerShape(14.dp),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = isTaxDeductible,
+                                    onCheckedChange = { isTaxDeductible = it },
+                                    colors = CheckboxDefaults.colors(checkedColor = Color(0xFF10B981))
+                                )
+                                Text("Tax-Deductible / Reimbursement", style = MaterialTheme.typography.labelMedium, color = Color(0xFFE5E7EB))
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981), contentColor = Color.Black),
+                            shape = RoundedCornerShape(12.dp),
+                            onClick = {
+                                val amt = amountInput.toDoubleOrNull() ?: 0.0
+                                val expDays = expiryDaysInput.toLongOrNull()
+                                val expTs = expDays?.let { System.currentTimeMillis() + it * 24L * 60 * 60 * 1000 }
+                                val parsedItems = itemBreakdownInput.split(",").mapNotNull { token ->
+                                    val parts = token.split(":")
+                                    if (parts.size == 2) {
+                                        val p = parts[1].trim().toDoubleOrNull()
+                                        if (p != null) OrderItemEntity(parentRecordId = 0L, itemName = parts[0].trim(), unitPrice = p) else null
+                                    } else null
+                                }
+                                scope.launch {
+                                    if (titleInput.lowercase().contains("refund") && amt > 0.0) {
+                                        val matched = container.dao.findMatchingOrderItemsForRefund(amt)
+                                        matched.firstOrNull()?.let { container.dao.updateOrderItemStatus(it.id, "REFUNDED") }
+                                    }
+                                    container.dao.insertRecordWithAtomicSummary(
+                                        record = RecordEntity(
+                                            moduleType = entryType,
+                                            title = titleInput.trim().ifBlank { entryType },
+                                            merchantOrPerson = "Ledger Entry",
+                                            amount = amt,
+                                            paymentMode = effectivePayMode,
+                                            expiryOrDueTimestamp = expTs,
+                                            isTaxDeductible = isTaxDeductible,
+                                            status = if (entryType == "UDHAR") "PENDING_UDHAR" else "SETTLED"
+                                        ),
+                                        items = parsedItems
+                                    )
+                                    scanDoubtBanner = null
+                                    showQuickAddDialog = false
+                                }
+                            }
+                        ) { Text("Save Entry", fontWeight = FontWeight.Bold) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showQuickAddDialog = false; scanDoubtBanner = null }) {
+                            Text("Cancel", color = Color(0xFF9CA3AF))
                         }
                     }
-                },
-                confirmButton = {
-                    Button(onClick = {
-                        val amt = amountInput.toDoubleOrNull() ?: 0.0
-                        val expDays = expiryDaysInput.toLongOrNull()
-                        val expTs = expDays?.let { System.currentTimeMillis() + it * 24L * 60 * 60 * 1000 }
-                        val parsedItems = itemBreakdownInput.split(",").mapNotNull { token ->
-                            val parts = token.split(":")
-                            if (parts.size == 2) {
-                                val p = parts[1].trim().toDoubleOrNull()
-                                if (p != null) OrderItemEntity(parentRecordId = 0L, itemName = parts[0].trim(), unitPrice = p) else null
-                            } else null
-                        }
-                        scope.launch {
-                            // Partial refund matcher: if negative or refund keyword, match active order item
-                            if (titleInput.lowercase().contains("refund") && amt > 0.0) {
-                                val matched = container.dao.findMatchingOrderItemsForRefund(amt)
-                                matched.firstOrNull()?.let { container.dao.updateOrderItemStatus(it.id, "REFUNDED") }
-                            }
-                            container.dao.insertRecordWithAtomicSummary(
-                                record = RecordEntity(
-                                    moduleType = entryType,
-                                    title = titleInput.trim().ifBlank { entryType },
-                                    merchantOrPerson = "Ledger Entry",
-                                    amount = amt,
-                                    paymentMode = payMode,
-                                    expiryOrDueTimestamp = expTs,
-                                    isTaxDeductible = isTaxDeductible,
-                                    status = if (entryType == "UDHAR") "PENDING_UDHAR" else "SETTLED"
-                                ),
-                                items = parsedItems
-                            )
-                            showQuickAddDialog = false
-                        }
-                    }) { Text("Save") }
-                },
-                dismissButton = { TextButton(onClick = { showQuickAddDialog = false }) { Text("Cancel") } }
-            )
-        }
+                )
+            }
 
         if (showPostGalleryDeleteDialog) {
             AlertDialog(

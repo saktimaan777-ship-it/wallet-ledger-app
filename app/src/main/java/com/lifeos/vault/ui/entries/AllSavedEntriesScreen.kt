@@ -32,15 +32,22 @@ fun AllSavedEntriesScreen(
     records: List<RecordEntity>,
     onPickBillPhoto: () -> Unit,
     onExport: (ExportFormat) -> Unit,
-    onShareRecord: (RecordEntity) -> Unit
+    onShareRecord: (RecordEntity) -> Unit,
+    initialFilter: String = "All"
 ) {
     var searchQuery by remember { mutableStateOf("") }
-    var selectedFilter by remember { mutableStateOf("All") }
-    val filters = listOf("All", "BILL", "EXPENSE", "INCOME", "UDHAR", "MEDICINE", "FUEL")
+    var selectedFilter by remember(initialFilter) { mutableStateOf(initialFilter) }
+    val filters = listOf("All", "BILL", "EXPENSE", "INCOME", "UDHAR", "MEDICINE", "FUEL", "EMI", "WARRANTY", "REFUND", "TAX_80C")
 
     val filtered = remember(records, searchQuery, selectedFilter) {
         records.filter { rec ->
-            val matchesFilter = selectedFilter == "All" || rec.moduleType.equals(selectedFilter, ignoreCase = true)
+            val matchesFilter = when (selectedFilter.uppercase()) {
+                "ALL" -> true
+                "WARRANTY" -> rec.expiryOrDueTimestamp != null || rec.moduleType.equals("WARRANTY", true)
+                "REFUND" -> rec.status.contains("REFUND", true) || rec.title.contains("refund", true) || rec.title.contains("return", true)
+                "TAX_80C" -> rec.isTaxDeductible
+                else -> rec.moduleType.equals(selectedFilter, ignoreCase = true)
+            }
             val matchesSearch = searchQuery.isBlank() ||
                 rec.title.contains(searchQuery, ignoreCase = true) ||
                 rec.merchantOrPerson.contains(searchQuery, ignoreCase = true) ||

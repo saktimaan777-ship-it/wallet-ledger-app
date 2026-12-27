@@ -42,7 +42,7 @@ fun LedgerHomeScreen(
     onQuickAddEntry: () -> Unit,
     onAskAi: (String) -> String,
     onOpenScanner: () -> Unit,
-    onOpenEntries: () -> Unit,
+    onOpenEntries: (String) -> Unit,
     onOpenSettings: () -> Unit
 ) {
     var showAiDialog by remember { mutableStateOf(false) }
