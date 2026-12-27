@@ -430,7 +430,7 @@ private fun WalletLedgerMainShell(
                 2 -> com.lifeos.vault.ui.scanner.SmartCaptureScreen(
                     padding = innerPadding,
                     onPickBillPhoto = { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    onQuickAddEntry = { showQuickAddDialog = true },
+                    onQuickAddEntry = { context.startActivity(android.content.Intent(context, com.lifeos.vault.ui.LockScreenDropBoxActivity::class.java).putExtra("AUTO_VOICE", true)) },
                     onOpenLockScreenVoice = { context.startActivity(Intent(context, LockScreenDropBoxActivity::class.java)) }
                 )
                 3 -> com.lifeos.vault.ui.alerts.AlertsScreen(

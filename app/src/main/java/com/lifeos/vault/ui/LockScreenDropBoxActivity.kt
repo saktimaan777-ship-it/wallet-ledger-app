@@ -1,5 +1,13 @@
 package com.lifeos.vault.ui
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import java.util.Locale
+
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Bundle
@@ -71,6 +79,57 @@ class LockScreenDropBoxActivity : ComponentActivity() {
                 var detectedSymbol by remember { mutableStateOf("Draw €, #, e, or write amount below") }
                 var quickAmount by remember { mutableStateOf("") }
                 var quickNote by remember { mutableStateOf("") }
+
+        val autoVoice = intent?.getBooleanExtra("AUTO_VOICE", false) == true
+        val voiceLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { res ->
+            if (res.resultCode == Activity.RESULT_OK) {
+                val spoken = res.data
+                    ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                    ?.firstOrNull()
+                    ?.trim()
+                    .orEmpty()
+                if (spoken.isNotEmpty()) {
+                    val numMatch = Regex("(\\d+(?:\\.\\d+)?)").find(spoken.replace(",", ""))
+                    val parsedAmt = numMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
+                    val cleanedNote = spoken.replace(Regex("\\d+(?:\\.\\d+)?"), "").trim().ifBlank { "Voice Entry" }
+                    quickAmount = if (parsedAmt > 0.0) parsedAmt.toString().removeSuffix(".0") else ""
+                    quickNote = cleanedNote
+                    detectedSymbol = "Heard: $spoken"
+                    if (parsedAmt > 0.0) {
+                        val modType = if (spoken.lowercase().contains("bill") || spoken.lowercase().contains("warranty")) "BILL"
+                        else if (spoken.lowercase().contains("udhar") || spoken.lowercase().contains("lent")) "UDHAR"
+                        else "EXPENSE"
+                        scope.launch {
+                            appContainer.dao.insertRecordWithAtomicSummary(
+                                RecordEntity(
+                                    moduleType = modType,
+                                    title = cleanedNote,
+                                    merchantOrPerson = "Voice Entry",
+                                    amount = parsedAmt,
+                                    status = if (modType == "UDHAR") "PENDING_UDHAR" else "SETTLED"
+                                )
+                            )
+                            playConfirmFeedback("Data feeded: $cleanedNote (INR$parsedAmt)")
+                        }
+                    }
+                }
+            }
+        }
+        val startVoiceCapture = {
+            val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak expense, e.g. 250 grocery")
+            }
+            runCatching { voiceLauncher.launch(speechIntent) }
+                .onFailure { detectedSymbol = "Speech service unavailable on device" }
+        }
+        LaunchedEffect(autoVoice) {
+            if (autoVoice) startVoiceCapture()
+        }
+
                 var statusBanner by remember { mutableStateOf("") }
 
                 var tts by remember { mutableStateOf<TextToSpeech?>(null) }
@@ -265,7 +324,14 @@ class LockScreenDropBoxActivity : ComponentActivity() {
                         }
                     }
 
-                    Spacer(modifier = Modifier.weight(1f))
+                    Button(
+                    onClick = { startVoiceCapture() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Speak Voice Entry")
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.weight(1f))
                     OutlinedButton(
                         onClick = { finish() },
                         modifier = Modifier.fillMaxWidth()
