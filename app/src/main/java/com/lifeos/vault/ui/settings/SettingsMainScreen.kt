@@ -34,7 +34,7 @@ val TextPrimary = Color(0xFFF3F4F6)
 val TextSecondary = Color(0xFF9CA3AF)
 val DangerRed = Color(0xFFF87171)
 
-enum class SettingsRoute { MAIN, WALLETS_ACCOUNTS, WHATSAPP_ALERTS }
+enum class SettingsRoute { MAIN, WALLETS_ACCOUNTS, WHATSAPP_ALERTS, INCOME_SALARY, CASH_WALLET }
 
 @Composable
 fun SettingsFlowHost(
@@ -45,10 +45,35 @@ fun SettingsFlowHost(
     onCreatePrivateBackup: () -> Unit,
     onOpenLanguagePicker: () -> Unit,
     onWipeAllData: () -> Unit,
-    bottomBar: @Composable () -> Unit
+    bottomBar: @Composable () -> Unit,
+    initialRoute: SettingsRoute = SettingsRoute.MAIN,
+    routeNonce: Int = 0,
+    onBackToHome: (() -> Unit)? = null
 ) {
-    var currentRoute by remember { mutableStateOf(SettingsRoute.MAIN) }
+    var currentRoute by remember(initialRoute, routeNonce) { mutableStateOf(initialRoute) }
+    BackHandler(enabled = currentRoute != SettingsRoute.MAIN) {
+        if (onBackToHome != null && initialRoute != SettingsRoute.MAIN) {
+            currentRoute = SettingsRoute.MAIN
+            onBackToHome()
+        } else {
+            currentRoute = SettingsRoute.MAIN
+        }
+    }
     when (currentRoute) {
+        SettingsRoute.INCOME_SALARY -> IncomeAutoSalaryScreen(
+            onBack = {
+                currentRoute = SettingsRoute.MAIN
+                if (initialRoute == SettingsRoute.INCOME_SALARY) onBackToHome?.invoke()
+            },
+            bottomBar = bottomBar
+        )
+        SettingsRoute.CASH_WALLET -> CashWalletManagerScreen(
+            onBack = {
+                currentRoute = SettingsRoute.MAIN
+                if (initialRoute == SettingsRoute.CASH_WALLET) onBackToHome?.invoke()
+            },
+            bottomBar = bottomBar
+        )
         SettingsRoute.MAIN -> SettingsMainScreen(
             appLockEnabled = appLockEnabled,
             cryptoLabel = cryptoLabel,
@@ -320,5 +345,292 @@ fun SettingsToggleRow(icon: ImageVector, title: String, subtitle: String, checke
             Text(subtitle, color = TextSecondary, fontSize = 11.sp)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = EmeraldPrimary))
+    }
+}
+
+
+@Composable
+fun IncomeAutoSalaryScreen(
+    onBack: () -> Unit,
+    bottomBar: @Composable () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("lifeos_wallet_prefs", android.content.Context.MODE_PRIVATE) }
+    var salaryText by remember {
+        mutableStateOf(
+            prefs.getFloat("monthly_salary_amount", 0f).toInt().let { if (it > 0) it.toString() else "" }
+        )
+    }
+    var paydayText by remember {
+        mutableStateOf(prefs.getInt("monthly_salary_day", 1).toString())
+    }
+    var autoCreditEnabled by remember {
+        mutableStateOf(prefs.getBoolean("auto_salary_credit_enabled", false))
+    }
+    var salarySource by remember {
+        mutableStateOf(prefs.getString("monthly_salary_source", "Bank Salary Credit") ?: "Bank Salary Credit")
+    }
+
+    Scaffold(
+        containerColor = BgDark,
+        topBar = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, "Back", tint = TextPrimary)
+                }
+                Column {
+                    Text("Income & Auto-Salary", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("Monthly recurring salary & income setup", color = EmeraldPrimary, fontSize = 11.sp)
+                }
+            }
+        },
+        bottomBar = bottomBar
+    ) { inner ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
+        ) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = CardDark,
+                    border = BorderStroke(1.dp, CardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Monthly Income / Salary (₹)", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(
+                            value = salaryText,
+                            onValueChange = { salaryText = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("Enter monthly amount (e.g. 65000)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = salarySource,
+                            onValueChange = { salarySource = it },
+                            label = { Text("Income Source / Employer") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = paydayText,
+                            onValueChange = {
+                                val digits = it.filter { ch -> ch.isDigit() }.take(2)
+                                paydayText = digits
+                            },
+                            label = { Text("Payday Date of Month (1 - 31)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Auto Monthly Salary Credit", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Automatically reflect recurring monthly salary on Home dashboard",
+                                    color = TextSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Switch(
+                                checked = autoCreditEnabled,
+                                onCheckedChange = { autoCreditEnabled = it }
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                val amt = salaryText.toFloatOrNull() ?: 0f
+                                val day = (paydayText.toIntOrNull() ?: 1).coerceIn(1, 31)
+                                prefs.edit()
+                                    .putFloat("monthly_salary_amount", amt)
+                                    .putInt("monthly_salary_day", day)
+                                    .putBoolean("auto_salary_credit_enabled", autoCreditEnabled)
+                                    .putString("monthly_salary_source", salarySource.ifBlank { "Bank Salary Credit" })
+                                    .apply()
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Income & Auto-Salary settings saved!",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
+                        ) {
+                            Text("Save Income Configuration", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CashWalletManagerScreen(
+    onBack: () -> Unit,
+    bottomBar: @Composable () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("lifeos_wallet_prefs", android.content.Context.MODE_PRIVATE) }
+    var cashBalance by remember { mutableIntStateOf(prefs.getFloat("cash_wallet_balance", 0f).toInt()) }
+    var adjustAmountText by remember { mutableStateOf("") }
+    var noteText by remember { mutableStateOf("") }
+    var logEntries by remember {
+        mutableStateOf(
+            prefs.getString("cash_wallet_log", "")?.split("||")?.filter { it.isNotBlank() } ?: emptyList()
+        )
+    }
+
+    fun persistCash(newBal: Int, entryLine: String) {
+        val updatedLogs = (listOf(entryLine) + logEntries).take(20)
+        cashBalance = newBal
+        logEntries = updatedLogs
+        prefs.edit()
+            .putFloat("cash_wallet_balance", newBal.toFloat())
+            .putString("cash_wallet_log", updatedLogs.joinToString("||"))
+            .apply()
+    }
+
+    Scaffold(
+        containerColor = BgDark,
+        topBar = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, "Back", tint = TextPrimary)
+                }
+                Column {
+                    Text("Cash Wallet Manager", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("Real-time physical cash in hand tracker", color = EmeraldPrimary, fontSize = 11.sp)
+                }
+            }
+        },
+        bottomBar = bottomBar
+    ) { inner ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
+        ) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFF102A22),
+                    border = BorderStroke(1.dp, EmeraldPrimary.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("Live Physical Cash in Hand", color = TextSecondary, fontSize = 12.sp)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text("₹$cashBalance", color = TextPrimary, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = CardDark,
+                    border = BorderStroke(1.dp, CardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Update Cash Balance", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(
+                            value = adjustAmountText,
+                            onValueChange = { adjustAmountText = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("Amount (₹)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = noteText,
+                            onValueChange = { noteText = it },
+                            label = { Text("Note (e.g. ATM Withdrawal / Petty Cash)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    val amt = adjustAmountText.toIntOrNull() ?: 0
+                                    if (amt > 0) {
+                                        val label = noteText.ifBlank { "Cash Added" }
+                                        persistCash(cashBalance + amt, "+₹$amt • $label")
+                                        adjustAmountText = ""
+                                        noteText = ""
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(44.dp)
+                            ) {
+                                Text("+ Add Cash", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val amt = adjustAmountText.toIntOrNull() ?: 0
+                                    if (amt > 0) {
+                                        val label = noteText.ifBlank { "Cash Spent / Withdrawn" }
+                                        persistCash((cashBalance - amt).coerceAtLeast(0), "-₹$amt • $label")
+                                        adjustAmountText = ""
+                                        noteText = ""
+                                    }
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(44.dp)
+                            ) {
+                                Text("- Withdraw", color = DangerRed, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+            if (logEntries.isNotEmpty()) {
+                item {
+                    Text("Recent Cash Movements", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+                items(logEntries) { entry ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = CardDark,
+                        border = BorderStroke(1.dp, CardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            entry,
+                            color = TextPrimary,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
