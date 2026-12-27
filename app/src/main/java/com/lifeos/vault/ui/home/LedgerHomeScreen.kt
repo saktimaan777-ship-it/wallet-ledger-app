@@ -139,7 +139,7 @@ fun LedgerHomeScreen(
                 QuickActionChip(Icons.Default.AddCircle, "Add Entry", EmeraldPrimary, Modifier.weight(1f), onQuickAddEntry)
                 QuickActionChip(Icons.Default.Search, "Smart Scan", EmeraldPrimary, Modifier.weight(1f), onOpenScanner)
                 QuickActionChip(Icons.Default.AddCircle, "Gallery Bill", EmeraldPrimary, Modifier.weight(1f), onPickBillPhoto)
-                QuickActionChip(Icons.Default.List, "All Entries", EmeraldPrimary, Modifier.weight(1f), onOpenEntries)
+                QuickActionChip(Icons.Default.List, "All Entries", EmeraldPrimary, Modifier.weight(1f)) { onOpenEntries("All") }
             }
         }
 
@@ -152,7 +152,20 @@ fun LedgerHomeScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { item ->
                     Surface(
-                        onClick = onOpenEntries,
+                        onClick = {
+                        val fKey = when (item.key.lowercase()) {
+                            "warranty" -> "WARRANTY"
+                            "udhar" -> "UDHAR"
+                            "bills" -> "BILL"
+                            "medicine" -> "MEDICINE"
+                            "emi" -> "EMI"
+                            "fuel" -> "FUEL"
+                            "returns" -> "REFUND"
+                            "tax" -> "TAX_80C"
+                            else -> "All"
+                        }
+                        onOpenEntries(fKey)
+                    },
                         shape = RoundedCornerShape(16.dp),
                         color = CardDark,
                         border = BorderStroke(1.dp, CardBorder),

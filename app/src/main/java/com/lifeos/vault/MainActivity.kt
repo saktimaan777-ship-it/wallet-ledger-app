@@ -23,19 +23,6 @@ import java.io.File
 
 
 import android.content.Intent
-import java.io.File
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.draw.clip
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.BorderStroke
-import android.graphics.BitmapFactory
-import androidx.activity.compose.BackHandler
-import com.lifeos.vault.data.ocr.PaymentModeDetector
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -45,7 +32,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
