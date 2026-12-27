@@ -11,10 +11,7 @@ import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.lifeos.vault.R
-import com.lifeos.vault.data.local.AppDatabase
-import kotlinx.coroutines.flow.firstOrNull
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -32,46 +29,18 @@ class WhatsAppReminderWorker(
         val digits = rawNum.filter { it.isDigit() }
         val freq = prefs.getString("wa_freq", "Daily").orEmpty()
         val timeLabel = prefs.getString("wa_time_label", "09:00 PM").orEmpty()
+        val dateStr = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date())
 
-        val summaryMsg = buildLiveLedgerReport(appContext, freq, timeLabel)
+        val liveBody = prefs.getString("wa_live_summary", "").orEmpty().ifBlank {
+            "Tap Send to log your end-of-day ledger summary in Message Yourself."
+        }
+        val summaryMsg = "*Wallet Ledger • $freq Report ($dateStr • $timeLabel)*\n$liveBody"
+
         fireWhatsAppNotification(appContext, rawNum, digits, freq, timeLabel, summaryMsg)
         return Result.success()
     }
 
     companion object {
-        suspend fun buildLiveLedgerReport(context: Context, freq: String, timeLabel: String): String {
-            val entries = runCatching {
-                AppDatabase.getInstance(context).ledgerDao().getAllEntries().firstOrNull().orEmpty()
-            }.getOrDefault(emptyList())
-
-            val cal = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
-            val startOfToday = cal.timeInMillis
-            val todayEntries = entries.filter { it.timestamp >= startOfToday }
-
-            val totalExpense = todayEntries.filter { !it.isIncome }.sumOf { it.amount }
-            val totalIncome = todayEntries.filter { it.isIncome }.sumOf { it.amount }
-            val dateStr = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date())
-
-            val recentLines = todayEntries.take(5).joinToString("\n") { e ->
-                val sign = if (e.isIncome) "+" else "-"
-                "• ${e.title}: ${sign}₹${e.amount.toInt()} [${e.category}]"
-            }.ifBlank { "• No entries logged today yet." }
-
-            return buildString {
-                appendLine("*Wallet Ledger • $freq Report ($dateStr • $timeLabel)*")
-                appendLine("Today Expense: ₹${totalExpense.toInt()} | Income: ₹${totalIncome.toInt()}")
-                appendLine("Total Vault Entries: ${entries.size}")
-                appendLine("")
-                appendLine("*Recent Activity:*")
-                appendLine(recentLines)
-            }.trim()
-        }
-
         fun fireWhatsAppNotification(
             context: Context,
             rawNum: String,

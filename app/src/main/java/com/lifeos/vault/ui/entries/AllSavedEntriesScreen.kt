@@ -37,7 +37,7 @@ fun AllSavedEntriesScreen(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember(initialFilter) { mutableStateOf(initialFilter) }
-    val filters = listOf("All", "BILL", "EXPENSE", "INCOME", "UDHAR", "MEDICINE", "FUEL", "EMI", "WARRANTY", "REFUND", "TAX_80C")
+    val filters = listOf("All", "BILL", "EXPENSE", "INCOME", "UDHAR", "MEDICINE", "FUEL", "EMI", "WARRANTY", "REFUND", "TAX_80C", "UDHAR_DUE")
 
     val filtered = remember(records, searchQuery, selectedFilter) {
         records.filter { rec ->
@@ -46,6 +46,7 @@ fun AllSavedEntriesScreen(
                 "WARRANTY" -> rec.expiryOrDueTimestamp != null || rec.moduleType.equals("WARRANTY", true)
                 "REFUND" -> rec.status.contains("REFUND", true) || rec.title.contains("refund", true) || rec.title.contains("return", true)
                 "TAX_80C" -> rec.isTaxDeductible
+                        "UDHAR_DUE" -> rec.moduleType.equals("UDHAR", true) && rec.status.contains("PENDING", true)
                 else -> rec.moduleType.equals(selectedFilter, ignoreCase = true)
             }
             val matchesSearch = searchQuery.isBlank() ||
