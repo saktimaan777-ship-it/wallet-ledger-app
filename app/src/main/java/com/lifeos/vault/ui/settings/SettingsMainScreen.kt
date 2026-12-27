@@ -615,7 +615,8 @@ fun CashWalletManagerScreen(
                 item {
                     Text("Recent Cash Movements", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
-                items(logEntries) { entry ->
+                items(logEntries.size) { idx ->
+                    val entry = logEntries[idx]
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = CardDark,
