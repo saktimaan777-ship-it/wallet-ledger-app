@@ -8,7 +8,7 @@ data class LanguageOption(
     val tag: String,
     val nativeLabel: String,
     val englishLabel: String,
-    val isRegionalTopMatch: Boolean = false
+    val isRtl: Boolean = false
 )
 
 data class SmartGuideInfo(
@@ -19,132 +19,105 @@ data class SmartGuideInfo(
     val limitAndRule: String
 )
 
+data class UiStrings(
+    val home: String,
+    val gesture: String,
+    val vault: String,
+    val settings: String,
+    val thisMonth: String,
+    val spend: String,
+    val income: String,
+    val cash: String,
+    val credit: String,
+    val scanPhoto: String,
+    val addEntry: String,
+    val askLedgerHint: String,
+    val askBtn: String,
+    val recentRecords: String,
+    val expiringSoon: String,
+    val exportTitle: String,
+    val backupBtn: String,
+    val appLockTitle: String,
+    val languageLabel: String
+)
+
 object LocaleAndGuideManager {
 
-    fun detectSystemLanguageTag(): String {
-        val sysLang = Locale.getDefault().language.lowercase(Locale.ROOT)
-        return when (sysLang) {
-            "hi" -> "hi"
-            else -> "en"
-        }
+    val allLanguages = listOf(
+        LanguageOption("en", "English", "English", false),
+        LanguageOption("zh", "中文 (Mandarin)", "Mandarin Chinese", false),
+        LanguageOption("hi", "हिन्दी (Hindi)", "Hindi", false),
+        LanguageOption("es", "Español (Spanish)", "Spanish", false),
+        LanguageOption("ar", "العربية (Arabic)", "Modern Standard Arabic", true),
+        LanguageOption("fr", "Français (French)", "French", false),
+        LanguageOption("bn", "বাংলা (Bengali)", "Bengali", false),
+        LanguageOption("pt", "Português (Portuguese)", "Portuguese", false),
+        LanguageOption("id", "Bahasa Indonesia", "Indonesian", false),
+        LanguageOption("ur", "اردو (Urdu)", "Urdu", true),
+        LanguageOption("hi-Latn", "Hinglish", "Hinglish", false)
+    )
+
+    fun isRtlLanguage(tag: String): Boolean = tag == "ar" || tag == "ur"
+
+    fun getTtsLocale(tag: String): Locale = when (tag) {
+        "zh" -> Locale.SIMPLIFIED_CHINESE
+        "hi", "hi-Latn" -> Locale("hi", "IN")
+        "es" -> Locale("es", "ES")
+        "ar" -> Locale("ar")
+        "fr" -> Locale.FRENCH
+        "bn" -> Locale("bn", "IN")
+        "pt" -> Locale("pt", "BR")
+        "id" -> Locale("in", "ID")
+        "ur" -> Locale("ur", "PK")
+        else -> Locale.ENGLISH
     }
 
-    fun getOrderedLanguageOptions(context: Context): List<LanguageOption> {
-        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
-        val countryIso = (tm?.simCountryIso?.takeIf { it.isNotBlank() }
-            ?: tm?.networkCountryIso?.takeIf { it.isNotBlank() }
-            ?: Locale.getDefault().country)
-            .uppercase(Locale.ROOT)
-
-        val sysLang = Locale.getDefault().language.lowercase(Locale.ROOT)
-
-        val baseList = listOf(
-            LanguageOption("hi", "हिन्दी (Hindi)", "Hindi"),
-            LanguageOption("hi-Latn", "Hinglish (Hindi + English)", "Hinglish"),
-            LanguageOption("en", "English", "English")
-        )
-
-        val topTag = when {
-            sysLang == "hi" -> "hi"
-            countryIso == "IN" -> "hi-Latn"
-            else -> "en"
-        }
-
-        val topOption = baseList.first { it.tag == topTag }.copy(isRegionalTopMatch = true)
-        val englishFallback = baseList.first { it.tag == "en" }
-        val remaining = baseList.filter { it.tag != topTag && it.tag != "en" }
-
-        return buildList {
-            add(topOption)
-            if (topOption.tag != "en") add(englishFallback)
-            addAll(remaining)
-        }
+    fun strings(tag: String): UiStrings = when (tag) {
+        "zh" -> UiStrings("首页", "手势", "保险库", "设置", "本月概览", "支出", "收入", "现金", "待收借款", "扫描账单", "记一笔", "离线提问 (如: 燃料, 退款, 税务)", "查询", "加密记录", "即将到期提醒", "导出账本 (PDF / Excel / 文本)", "加密备份 (.zip)", "应用锁 (指纹 / 密码)", "语言: 中文")
+        "hi" -> UiStrings("होम", "जेस्चर", "तिजोरी", "सेटिंग्स", "इस महीने का सारांश", "खर्च", "आय", "नकद", "बकाया उधार", "बिल स्कैन", "एंट्री जोड़ें", "ऑफ़लाइन सवाल पूछें (जैसे: fuel, udhar, tax)", "पूछें", "हालिया रिकॉर्ड", "जल्द समाप्त होने वाले", "डेटा एक्सपोर्ट (PDF / Excel / Text)", "एन्क्रिप्टेड बैकअप (.zip)", "ऐप लॉक (Fingerprint / PIN)", "भाषा: हिन्दी")
+        "es" -> UiStrings("Inicio", "Gestos", "Bóveda", "Ajustes", "Este Mes", "Gasto", "Ingreso", "Efectivo", "Crédito Pendiente", "Escanear", "Añadir", "Pregunta sin conexión (ej: fuel, tax, refund)", "Buscar", "Registros Cifrados", "Próximos a Vencer", "Exportar Datos (PDF / Excel / Texto)", "Copia Cifrada (.zip)", "Bloqueo Biométrico / PIN", "Idioma: Español")
+        "ar" -> UiStrings("الرئيسية", "الإيماءات", "الخزنة", "الإعدادات", "ملخص الشهر", "المصروفات", "الدخل", "النقد", "الائتمان المعلق", "مسح فاتورة", "إضافة قيد", "اسأل السجل بلا إنترنت (مثل: fuel, tax)", "بحث", "السجلات المشفرة", "تنتهي صلاحيتها قريباً", "تصدير البيانات (PDF / Excel / نص)", "نسخة مشفرة (.zip)", "قفل التطبيق (البصمة / الرمز)", "اللغة: العربية")
+        "fr" -> UiStrings("Accueil", "Gestes", "Coffre", "Réglages", "Ce Mois", "Dépenses", "Revenus", "Espèces", "Crédit en Attente", "Scanner", "Ajouter", "Question hors-ligne (ex: fuel, tax, refund)", "Demander", "Dossiers Chiffrés", "Expire Bientôt", "Exporter (PDF / Excel / Texte)", "Sauvegarde Chiffrée (.zip)", "Verrouillage Biométrique", "Langue: Français")
+        "bn" -> UiStrings("হোম", "জেসচার", "ভল্ট", "সেটিংস", "এই মাসের সারসংক্ষেপ", "খরচ", "আয়", "নগদ", "বাকি ধার", "বিল স্ক্যান", "এন্ট্রি যোগ", "অফলাইনে প্রশ্ন করুন (যেমন: fuel, tax)", "খুঁজুন", "এনক্রিপ্ট করা রেকর্ড", "শীঘ্রই মেয়াদ শেষ", "ডেটা এক্সপোর্ট (PDF / Excel / Text)", "এনক্রিপ্টেড ব্যাকআপ (.zip)", "অ্যাপ লক (ফিঙ্গারপ্রিন্ট / পিন)", "ভাষা: বাংলা")
+        "pt" -> UiStrings("Início", "Gestos", "Cofre", "Ajustes", "Este Mês", "Gastos", "Receita", "Dinheiro", "Crédito Pendente", "Escanear", "Adicionar", "Pergunte offline (ex: fuel, tax, refund)", "Perguntar", "Registros Criptografados", "Vencendo em Breve", "Exportar Dados (PDF / Excel / Texto)", "Backup Criptografado (.zip)", "Bloqueio Biométrico / PIN", "Idioma: Português")
+        "id" -> UiStrings("Beranda", "Gestur", "Brankas", "Pengaturan", "Bulan Ini", "Pengeluaran", "Pemasukan", "Tunai", "Piutang", "Pindai Foto", "Tambah", "Tanya offline (mis: fuel, tax, refund)", "Tanya", "Catatan Terenkripsi", "Segera Kedaluwarsa", "Ekspor Data (PDF / Excel / Teks)", "Cadangan Terenkripsi (.zip)", "Kunci Aplikasi (Sidik Jari / PIN)", "Bahasa: Indonesia")
+        "ur" -> UiStrings("ہوم", "اشارے", "تجوری", "سیٹنگز", "اس مہینے کا خلاصہ", "خرچ", "آمدنی", "نقد", "باقی ادھار", "بل اسکین", "اندراج کریں", "آف لائن سوال پوچھیں (مثلاً: fuel, tax)", "پوچھیں", "محفوظ ریکارڈز", "جلد ختم ہونے والے", "ڈیٹا ایکسپورٹ (PDF / Excel / ٹیکسٹ)", "خفیہ بیک اپ (.zip)", "ایپ لاک (فنگر پرنٹ / پن)", "زبان: اردو")
+        "hi-Latn" -> UiStrings("Home", "Gesture", "Vault", "Settings", "Is Mahine Ka Hisab", "Kharch", "Income", "Cash", "Pending Udhar", "Bill Scan", "Add Entry", "Offline Q&A puchhein (jaise: fuel, udhar, tax)", "Ask", "Encrypted Records", "Expiring Soon", "Export Data (PDF / Excel / Text)", "Encrypted Backup (.zip)", "App Lock (Fingerprint / PIN)", "Language: Hinglish")
+        else -> UiStrings("Home", "Gesture", "Vault", "Settings", "This Month", "Spend", "Income", "Cash", "Pending Credit", "Scan Photo", "Add Entry", "Ask offline ledger (e.g., fuel, credit, tax)", "Ask", "Recent Encrypted Records", "Expiring Soon", "Export Ledger Data (PDF / Excel / Text)", "Encrypted Backup (.zip)", "App Lock (Biometric / Device PIN)", "Language: Pure English")
     }
+
+    fun getOrderedLanguageOptions(context: Context): List<LanguageOption> = allLanguages
 
     fun getGuide(id: String, langTag: String): SmartGuideInfo {
         val isHindi = langTag == "hi"
-        val isHinglish = langTag == "hi-Latn"
-
         return when (id) {
-            "app_lock" -> when {
-                isHindi -> SmartGuideInfo(
-                    id = id,
-                    title = "ऐप लॉक (Fingerprint / मोबाइल पासवर्ड)",
-                    whatItDoes = "ऐप खोलते ही आपके फिंगरप्रिंट, फेस या मोबाइल PIN/पैटर्न से पूरी तिजोरी सुरक्षित रखेगा।",
-                    whatItNeeds = "कोई बाहरी परमिशन नहीं—सीधे फोन के हार्डवेयर लॉक का उपयोग करता है।",
-                    limitAndRule = "ऐप बंद करने या बैकग्राउंड में जाने पर चुने गए समय के अनुसार तुरंत लॉक हो जाएगा।"
-                )
-                isHinglish -> SmartGuideInfo(
-                    id = id,
-                    title = "Full App Lock (Fingerprint / Device PIN)",
-                    whatItDoes = "App kholte hi aapke Fingerprint, Face ya Mobile PIN/Password se poore APK ko lock rakhega.",
-                    whatItNeeds = "Koi extra permission nahi—seedha phone ke hardware lock ka use karta hai.",
-                    limitAndRule = "Toggle ON karte hi har baar app kholne par biometric ya phone password maangega."
-                )
-                else -> SmartGuideInfo(
-                    id = id,
-                    title = "Full App Lock (Biometric & Device PIN)",
-                    whatItDoes = "Protects the entire app behind your Fingerprint, Face Unlock, or device PIN/Pattern/Password.",
-                    whatItNeeds = "Zero runtime permissions; uses AndroidX BiometricPrompt hardware security.",
-                    limitAndRule = "Locks automatically whenever the app leaves the foreground."
-                )
-            }
-
-            "photo_import" -> when {
-                isHindi -> SmartGuideInfo(
-                    id = id,
-                    title = "बिल / दवाई फोटो तिजोरी (AES-256)",
-                    whatItDoes = "गैलरी या शेयर किए गए बिल/दवाई के पत्ते को हार्डवेयर AES-256 एन्क्रिप्शन में बंद करता है।",
-                    whatItNeeds = "ज़िरो परमिशन (0 Permission)—Android Photo Picker से सिर्फ चुनी गई फोटो ही ऐप में आती है।",
-                    limitAndRule = "हर फोटो ~100 KB WebP और ~8 KB थंबनेल में कंप्रेस होती है; गैलरी की मूल कॉपी आप खुद डिलीट कर सकते हैं।"
-                )
-                isHinglish -> SmartGuideInfo(
-                    id = id,
-                    title = "Bill & Medicine Photo Vault (AES-256)",
-                    whatItDoes = "Gallery ya Share ki hui bill/medicine photo ko hardware AES-256 encryption mein lock karta hai.",
-                    whatItNeeds = "Zero Permission—Android Photo Picker se sirf aapki chuni hui photo hi app mein aati hai.",
-                    limitAndRule = "Har file ~100 KB encrypted WebP banti hai; save hone ke baad original gallery photo delete karne ka option milega."
-                )
-                else -> SmartGuideInfo(
-                    id = id,
-                    title = "Encrypted Bill & Medicine Vault (AES-256)",
-                    whatItDoes = "Locks selected bills or medicine strips inside private hardware-backed AES-256 storage.",
-                    whatItNeeds = "Zero permissions via Android Photo Picker or system Share Sheet.",
-                    limitAndRule = "Downsampled to ~100 KB encrypted WebP + ~8 KB thumbnail; prompts you to delete the unencrypted gallery copy."
-                )
-            }
-
-            "lock_voice" -> when {
-                isHindi -> SmartGuideInfo(
-                    id = id,
-                    title = "लॉक-स्क्रीन जेस्चर और वॉइस ड्रॉप-बॉक्स",
-                    whatItDoes = "फोन अनलॉक किए बिना सीक्रेट निशान बनाकर बोलकर खर्च या उधार दर्ज करें।",
-                    whatItNeeds = "माइक परमिशन (RECORD_AUDIO) केवल बोलने के कुछ सेकंड के लिए चालू होती है और तुरंत बंद हो जाती है।",
-                    limitAndRule = "सीमा: लॉक-स्क्रीन पर केवल नई एंट्री जुड़ती है; पुराना बैलेंस सुनने के लिए फिंगरप्रिंट अनिवार्य है।"
-                )
-                isHinglish -> SmartGuideInfo(
-                    id = id,
-                    title = "Lock-Screen Gesture & Voice Drop-Box",
-                    whatItDoes = "Phone unlock kiye bina secret pattern banakar bolkar kharch ya udhar darj karein.",
-                    whatItNeeds = "Mic permission (RECORD_AUDIO) sirf bolne ke kuch second ke liye on hoti hai aur turant release ho jaati hai.",
-                    limitAndRule = "Limit: Lock-screen par sirf nayi entry add hoti hai; purana balance sunne ke liye Fingerprint zaroori hai."
-                )
-                else -> SmartGuideInfo(
-                    id = id,
-                    title = "Lock-Screen Gesture & Voice Drop-Box",
-                    whatItDoes = "Draw your secret symbol on the lock screen to log expenses or udhar by voice.",
-                    whatItNeeds = "Microphone access only during active speech; released immediately on completion.",
-                    limitAndRule = "Write-only while locked: reading balances or records requires Biometric authentication."
-                )
-            }
-
+            "app_lock" -> SmartGuideInfo(
+                id = id,
+                title = if (isHindi) "ऐप लॉक (Fingerprint / PIN)" else "Full App Lock (Biometric & Device PIN)",
+                whatItDoes = if (isHindi) "ऐप खोलते ही फिंगरप्रिंट, फेस या फोन पासवर्ड से पूरी तिजोरी सुरक्षित रखता है।" else "Protects all 27 vault & ledger modules behind Fingerprint, Face Unlock, or Device PIN/Password.",
+                whatItNeeds = if (isHindi) "कोई बाहरी परमिशन नहीं—सीधे फोन के हार्डवेयर लॉक का उपयोग करता है।" else "Zero runtime permissions; uses AndroidX BiometricPrompt hardware security.",
+                limitAndRule = if (isHindi) "ऐप बंद होते ही सुरक्षा सक्रिय हो जाती है।" else "Automatically locks whenever the app leaves the foreground."
+            )
+            "photo_import" -> SmartGuideInfo(
+                id = id,
+                title = if (isHindi) "स्मार्ट OCR और AES-256 फोटो तिजोरी" else "Smart OCR & Encrypted Document Vault (AES-256)",
+                whatItDoes = if (isHindi) "ML Kit OCR से असली बिल पहचानता है और फ़ाइल को AES-256 में बंद करता है।" else "Runs offline ML Kit OCR to classify real bills vs. general vault documents, compressing into ~100 KB encrypted WebP.",
+                whatItNeeds = if (isHindi) "ज़िरो परमिशन—Android Photo Picker से सिर्फ चुनी गई फोटो आती है।" else "Zero storage permissions via Android Photo Picker or system Share Sheet.",
+                limitAndRule = if (isHindi) "गैर-बिल फोटो को UNVERIFIED रखता है और गैलरी कॉपी हटाने की याद दिलाता है।" else "Non-bill photos stay UNVERIFIED (0); prompts you to delete the unencrypted original from Gallery."
+            )
+            "lock_voice" -> SmartGuideInfo(
+                id = id,
+                title = if (isHindi) "लॉक-स्क्रीन जेस्चर ड्रॉप-बॉक्स" else "Lock-Screen Write-Only Gesture & Voice Drop-Box",
+                whatItDoes = if (isHindi) "लॉक-स्क्रीन पर €, #, e बनाकर तुरंत एंट्री दर्ज करें।" else "Draw €, #, or e or log quick entries even while locked, with ACK beep and spoken confirmation.",
+                whatItNeeds = if (isHindi) "वॉइस इनपुट के समय केवल अस्थायी माइक एक्सेस।" else "Temporary audio/mic access only during active input, released immediately afterward.",
+                limitAndRule = if (isHindi) "Write-Only: लॉक-स्क्रीन पर पुराना बैलेंस नहीं दिखता।" else "Write-only while locked: viewing balances or records requires Biometric authentication."
+            )
             else -> SmartGuideInfo(
                 id = id,
-                title = if (isHindi) "ऑफ़लाइन प्राइवेसी सुरक्षा" else "Offline Zero-Breach Vault",
-                whatItDoes = if (isHindi) "आपका पूरा डेटा बिना किसी बाहरी सर्वर के आपके ही फोन में सुरक्षित रहता है।"
-                else "All records stay 100% offline inside your phone's local Room SQLite & Hardware Keystore.",
-                whatItNeeds = if (isHindi) "सामान्य उपयोग के लिए कोई परमिशन नहीं चाहिए।" else "Zero permissions needed for core ledger, search, and vault operations.",
-                limitAndRule = if (isHindi) "कोई विज्ञापन नहीं, कोई डेटा शेयरिंग नहीं।" else "No ads, no telemetry, and allowBackup is disabled for security."
+                title = if (isHindi) "27-फ़ीचर ऑफ़लाइन तिजोरी (AES-256)" else "27-Feature Offline Zero-Breach Vault",
+                whatItDoes = if (isHindi) "बिल, वारंटी, दवाई, ईंधन, उधार, रिफंड और उपस्थिति सब कुछ 100% ऑफ़लाइन सुरक्षित रहता है।" else "Covers all 27 vault, auto-expense, partial refund, expiry guard, and offline Q&A tools locally in Room SQLite + AES-256.",
+                whatItNeeds = if (isHindi) "कोई सर्वर नहीं, कोई विज्ञापन नहीं।" else "Zero servers, zero ads, zero telemetry, and allowBackup=false.",
+                limitAndRule = if (isHindi) "प्राइवेट एन्क्रिप्टेड .zip बैकअप पूरी तरह आपके नियंत्रण में है।" else "User-controlled encrypted .zip backup & multi-format PDF/Excel/Text export."
             )
         }
     }

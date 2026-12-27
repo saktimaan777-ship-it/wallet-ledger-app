@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,12 +25,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Assessment
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.HelpOutline
@@ -38,13 +41,16 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -62,6 +68,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -76,12 +83,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
+import com.lifeos.vault.data.ai.OfflineAiQaEngine
+import com.lifeos.vault.data.backup.EncryptedBackupManager
 import com.lifeos.vault.data.db.MonthlySummaryEntity
+import com.lifeos.vault.data.db.OrderItemEntity
 import com.lifeos.vault.data.db.RecordEntity
 import com.lifeos.vault.data.export.ExportFormat
 import com.lifeos.vault.data.export.LedgerExporter
@@ -233,24 +245,15 @@ private fun WalletLedgerMainShell(
             pendingRefunds = initialSnapshot.pendingRefunds
         )
     )
-    val recentRecords by container.dao.observeRecentRecords(100).collectAsState(initial = emptyList())
+    val recentRecords by container.dao.observeRecentRecords(150).collectAsState(initial = emptyList())
+    val expiringThreshold = remember { System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000 }
+    val expiringRecords by container.dao.observeExpiringSoon(expiringThreshold).collectAsState(initial = emptyList())
 
     LaunchedEffect(liveSummary) {
         liveSummary?.let {
             container.snapshotStore.writeSummarySnapshot(it.totalSpend, it.totalIncome, it.cashBalance, it.pendingUdhar, it.pendingRefunds)
         }
     }
-
-    var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
-    LaunchedEffect(Unit) {
-        delay(1000L)
-        runCatching {
-            ttsEngine = TextToSpeech(context.applicationContext) { status ->
-                if (status == TextToSpeech.SUCCESS) runCatching { ttsEngine?.language = Locale.ENGLISH }
-            }
-        }
-    }
-    DisposableEffect(Unit) { onDispose { runCatching { ttsEngine?.stop(); ttsEngine?.shutdown() } } }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedLangTag by rememberSaveable { mutableStateOf(initialSnapshot.selectedLanguageTag) }
@@ -260,27 +263,43 @@ private fun WalletLedgerMainShell(
     var showQuickAddDialog by remember { mutableStateOf(false) }
     var showPostGalleryDeleteDialog by remember { mutableStateOf(false) }
 
-    val isHindi = selectedLangTag == "hi"
-    val isHinglish = selectedLangTag == "hi-Latn"
+    val ui = remember(selectedLangTag) { LocaleAndGuideManager.strings(selectedLangTag) }
+    val layoutDir = if (LocaleAndGuideManager.isRtlLanguage(selectedLangTag)) LayoutDirection.Rtl else LayoutDirection.Ltr
+
+    var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
+    LaunchedEffect(selectedLangTag) {
+        delay(600L)
+        runCatching {
+            if (ttsEngine == null) {
+                ttsEngine = TextToSpeech(context.applicationContext) { st ->
+                    if (st == TextToSpeech.SUCCESS) runCatching { ttsEngine?.language = LocaleAndGuideManager.getTtsLocale(selectedLangTag) }
+                }
+            } else {
+                ttsEngine?.language = LocaleAndGuideManager.getTtsLocale(selectedLangTag)
+            }
+        }
+    }
+    DisposableEffect(Unit) { onDispose { runCatching { ttsEngine?.stop(); ttsEngine?.shutdown() } } }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
                 val ocr = OcrReceiptAnalyzer.analyzeImageUri(context, uri)
+                val dupCount = container.dao.countDuplicateInvoice("%${ocr.title.take(18)}%")
                 val encryptedPair = container.cryptoProvider.encryptImageUriToVault(uri)
                 container.dao.insertRecordWithAtomicSummary(
                     RecordEntity(
                         moduleType = ocr.moduleType,
                         status = ocr.status,
-                        title = ocr.title,
+                        title = if (dupCount > 0 && ocr.isFinancialBill) "${ocr.title} [Possible Duplicate]" else ocr.title,
                         merchantOrPerson = ocr.merchant,
                         amount = ocr.detectedAmount,
                         encryptedFilePath = encryptedPair.fullEncryptedPath,
                         encryptedThumbPath = encryptedPair.thumbEncryptedPath,
-                        metadataJson = "{\"ocrBill\":${ocr.isFinancialBill}}"
+                        metadataJson = "{\"ocrBill\":${ocr.isFinancialBill},\"dupCheck\":$dupCount}"
                     )
                 )
-                val msg = if (ocr.isFinancialBill) "Verified Bill detected (INR ${ocr.detectedAmount})" else "Saved as Encrypted Vault Document (Not a bill)"
+                val msg = if (ocr.isFinancialBill) "Verified Bill (INR ${ocr.detectedAmount})" else "Saved as Encrypted Vault Document (UNVERIFIED)"
                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 showPostGalleryDeleteDialog = true
             }
@@ -317,210 +336,304 @@ private fun WalletLedgerMainShell(
         Toast.makeText(context, resultMsg, Toast.LENGTH_LONG).show()
     }
 
-    Scaffold(
-        topBar = {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Security, null, tint = Color(0xFF34D399), modifier = Modifier.size(22.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text("Wallet Ledger", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("AES-256 Offline • Zero-Server", style = MaterialTheme.typography.labelSmall, color = Color(0xFF34D399))
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { showLanguageDialog = true }) {
-                        Icon(Icons.Rounded.Language, "Language", modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(when (selectedLangTag) { "hi" -> "हिन्दी"; "hi-Latn" -> "Hinglish"; else -> "EN" })
-                    }
-                    IconButton(onClick = { activeGuide = LocaleAndGuideManager.getGuide("offline_core", selectedLangTag) }) {
-                        Icon(Icons.Rounded.HelpOutline, "Guide")
-                    }
-                }
-            }
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { context.startActivity(Intent(context, LockScreenDropBoxActivity::class.java)) },
-                containerColor = Color(0xFF38BDF8),
-                contentColor = Color.Black
-            ) { Icon(Icons.Rounded.Mic, "Gesture Pad") }
-        },
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Rounded.Home, null) }, label = { Text(if (isHindi) "होम" else "Home") })
-                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Rounded.Mic, null) }, label = { Text(if (isHindi) "जेस्चर" else "Gesture") })
-                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Rounded.AccountBalanceWallet, null) }, label = { Text(if (isHindi) "तिजोरी" else "Vault") })
-                NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 }, icon = { Icon(Icons.Rounded.Assessment, null) }, label = { Text(if (isHindi) "सेटिंग्स" else "Settings") })
-            }
-        }
-    ) { innerPadding ->
-        when (selectedTab) {
-            0 -> HomeTabScreen(innerPadding, selectedLangTag, liveSummary ?: MonthlySummaryEntity(currentYearMonth), recentRecords,
-                { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                { showQuickAddDialog = true },
-                { activeGuide = LocaleAndGuideManager.getGuide(it, selectedLangTag) }
-            )
-            1 -> VoiceGestureTabScreen(innerPadding, selectedLangTag,
-                { context.startActivity(Intent(context, LockScreenDropBoxActivity::class.java)) },
-                { activeGuide = LocaleAndGuideManager.getGuide("lock_voice", selectedLangTag) }
-            )
-            2 -> VaultTabScreen(innerPadding, selectedLangTag, recentRecords,
-                { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                { triggerExport(it) }
-            )
-            3 -> SettingsAndSecurityTabScreen(innerPadding, selectedLangTag, appLockEnabled, container.cryptoProvider.getEncryptionAlgorithmLabel(),
-                { desired ->
-                    if (desired && !AppLockHelper.canAuthenticate(activity)) activeGuide = LocaleAndGuideManager.getGuide("app_lock", selectedLangTag)
-                    else { appLockEnabled = desired; container.snapshotStore.setAppLockEnabled(desired) }
-                },
-                { showLanguageDialog = true },
-                { triggerExport(it) },
-                { activeGuide = LocaleAndGuideManager.getGuide(it, selectedLangTag) }
-            )
-        }
-    }
-
-    activeGuide?.let { guide ->
-        ModalBottomSheet(onDismissRequest = { activeGuide = null }) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(guide.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { runCatching { ttsEngine?.speak("${guide.title}. ${guide.whatItDoes} ${guide.limitAndRule}", TextToSpeech.QUEUE_FLUSH, null, "guide_tts") } }) {
-                        Icon(Icons.Rounded.VolumeUp, "Speak", tint = Color(0xFF38BDF8))
-                    }
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(when { isHindi -> "1. यह क्या करता है:"; isHinglish -> "1. Kya Hoga:"; else -> "1. What it does:" }, fontWeight = FontWeight.SemiBold, color = Color(0xFF38BDF8))
-                Text(guide.whatItDoes)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(when { isHindi -> "2. इसके लिए क्या चाहिए:"; isHinglish -> "2. Kya Chahiye:"; else -> "2. What it needs:" }, fontWeight = FontWeight.SemiBold, color = Color(0xFF34D399))
-                Text(guide.whatItNeeds)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(when { isHindi -> "3. सीमा और नियम:"; isHinglish -> "3. Limit aur Niyam:"; else -> "3. Limits & Rules:" }, fontWeight = FontWeight.SemiBold, color = Color(0xFFFBBF24))
-                Text(guide.limitAndRule)
-                Spacer(modifier = Modifier.height(24.dp))
-            }
-        }
-    }
-
-    if (showLanguageDialog) {
-        val options = remember { listOf(Triple("en", "English", "Pure English Interface"), Triple("hi", "हिन्दी (Hindi)", "संपूर्ण हिन्दी इंटरफ़ेस"), Triple("hi-Latn", "Hinglish", "Hindi + English Mix")) }
-        AlertDialog(
-            onDismissRequest = { showLanguageDialog = false },
-            title = { Text("Select Language / भाषा चुनें") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    options.forEach { (tag, label, sub) ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth().clickable { selectedLangTag = tag; container.snapshotStore.setSelectedLanguageTag(tag); showLanguageDialog = false },
-                            colors = CardDefaults.cardColors(containerColor = if (selectedLangTag == tag) Color(0xFF1E293B) else Color(0xFF161A20))
-                        ) { Column(modifier = Modifier.padding(12.dp)) { Text(label, fontWeight = FontWeight.Bold); Text(sub, style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8)) } }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showLanguageDialog = false }) { Text("Close") } }
-        )
-    }
-
-    if (showQuickAddDialog) {
-        var entryType by remember { mutableStateOf("EXPENSE") }
-        var titleInput by remember { mutableStateOf("") }
-        var amountInput by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showQuickAddDialog = false },
-            title = { Text(if (isHindi) "नया लेन-देन जोड़ें" else "Add Ledger Entry") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("EXPENSE", "INCOME", "UDHAR").forEach { type ->
-                            FilterChip(selected = entryType == type, onClick = { entryType = type }, label = { Text(if (type == "UDHAR") "CREDIT" else type) })
+    CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
+        Scaffold(
+            topBar = {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Security, null, tint = Color(0xFF34D399), modifier = Modifier.size(22.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text("Wallet Ledger", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("AES-256 Offline • 27 Modules", style = MaterialTheme.typography.labelSmall, color = Color(0xFF34D399))
                         }
                     }
-                    OutlinedTextField(value = titleInput, onValueChange = { titleInput = it }, label = { Text(if (isHindi) "विवरण" else "Description") }, singleLine = true)
-                    OutlinedTextField(value = amountInput, onValueChange = { amountInput = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text(if (isHindi) "राशि (₹)" else "Amount (INR)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { showLanguageDialog = true }) {
+                            Icon(Icons.Rounded.Language, "Language", modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(selectedLangTag.uppercase(Locale.ROOT))
+                        }
+                        IconButton(onClick = { activeGuide = LocaleAndGuideManager.getGuide("offline_core", selectedLangTag) }) {
+                            Icon(Icons.Rounded.HelpOutline, "Guide")
+                        }
+                    }
                 }
             },
-            confirmButton = {
-                Button(onClick = {
-                    val amt = amountInput.toDoubleOrNull() ?: 0.0
-                    scope.launch {
-                        container.dao.insertRecordWithAtomicSummary(RecordEntity(moduleType = entryType, title = titleInput.trim().ifBlank { entryType }, merchantOrPerson = "Manual Entry", amount = amt, status = if (entryType == "UDHAR") "PENDING_UDHAR" else "SETTLED"))
-                        showQuickAddDialog = false
-                    }
-                }) { Text(if (isHindi) "सुरक्षित करें" else "Save") }
+            floatingActionButton = {
+                FloatingActionButton(
+                    onClick = { context.startActivity(Intent(context, LockScreenDropBoxActivity::class.java)) },
+                    containerColor = Color(0xFF38BDF8),
+                    contentColor = Color.Black
+                ) { Icon(Icons.Rounded.Mic, "Gesture Pad") }
             },
-            dismissButton = { TextButton(onClick = { showQuickAddDialog = false }) { Text(if (isHindi) "रद्द करें" else "Cancel") } }
-        )
-    }
+            bottomBar = {
+                NavigationBar {
+                    NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Rounded.Home, null) }, label = { Text(ui.home) })
+                    NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Rounded.Mic, null) }, label = { Text(ui.gesture) })
+                    NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Rounded.AccountBalanceWallet, null) }, label = { Text(ui.vault) })
+                    NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 }, icon = { Icon(Icons.Rounded.Assessment, null) }, label = { Text(ui.settings) })
+                }
+            }
+        ) { innerPadding ->
+            when (selectedTab) {
+                0 -> HomeTabScreen(
+                    padding = innerPadding,
+                    ui = ui,
+                    summary = liveSummary ?: MonthlySummaryEntity(currentYearMonth),
+                    records = recentRecords,
+                    expiringCount = expiringRecords.size,
+                    onPickBillPhoto = { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onQuickAddEntry = { showQuickAddDialog = true },
+                    onAskAi = { q -> OfflineAiQaEngine.answerQuery(q, liveSummary ?: MonthlySummaryEntity(currentYearMonth), recentRecords, container.dao) },
+                    onShareRecord = { rec -> EncryptedBackupManager.dispatchReminderShare(context, rec) },
+                    onShowGuide = { activeGuide = LocaleAndGuideManager.getGuide(it, selectedLangTag) }
+                )
+                1 -> VoiceGestureTabScreen(innerPadding, ui,
+                    { context.startActivity(Intent(context, LockScreenDropBoxActivity::class.java)) },
+                    { activeGuide = LocaleAndGuideManager.getGuide("lock_voice", selectedLangTag) }
+                )
+                2 -> VaultTabScreen(innerPadding, ui, recentRecords,
+                    { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    { triggerExport(it) }
+                )
+                3 -> SettingsAndSecurityTabScreen(innerPadding, ui, appLockEnabled, container.cryptoProvider.getEncryptionAlgorithmLabel(),
+                    { desired ->
+                        if (desired && !AppLockHelper.canAuthenticate(activity)) activeGuide = LocaleAndGuideManager.getGuide("app_lock", selectedLangTag)
+                        else { appLockEnabled = desired; container.snapshotStore.setAppLockEnabled(desired) }
+                    },
+                    { showLanguageDialog = true },
+                    { triggerExport(it) },
+                    {
+                        val msg = EncryptedBackupManager.createPrivateEncryptedArchive(context, recentRecords)
+                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                    },
+                    { activeGuide = LocaleAndGuideManager.getGuide(it, selectedLangTag) }
+                )
+            }
+        }
 
-    if (showPostGalleryDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showPostGalleryDeleteDialog = false },
-            title = { Text(if (isHindi) "फ़ाइल एन्क्रिप्ट हो गई" else "Encrypted Copy Saved") },
-            text = { Text(if (isHindi) "आपकी फ़ाइल AES-256 तिजोरी में सुरक्षित हो गई है। आप गैलरी से मूल कॉपी हटा सकते हैं।" else "Your file is locked inside private AES-256 storage. You may now delete the unencrypted original copy from your Gallery.") },
-            confirmButton = { Button(onClick = { showPostGalleryDeleteDialog = false }) { Text("OK") } }
-        )
+        activeGuide?.let { guide ->
+            ModalBottomSheet(onDismissRequest = { activeGuide = null }) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(guide.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { runCatching { ttsEngine?.speak("${guide.title}. ${guide.whatItDoes} ${guide.limitAndRule}", TextToSpeech.QUEUE_FLUSH, null, "guide_tts") } }) {
+                            Icon(Icons.Rounded.VolumeUp, "Speak", tint = Color(0xFF38BDF8))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text("1. What it does:", fontWeight = FontWeight.SemiBold, color = Color(0xFF38BDF8))
+                    Text(guide.whatItDoes)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("2. What it needs:", fontWeight = FontWeight.SemiBold, color = Color(0xFF34D399))
+                    Text(guide.whatItNeeds)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("3. Limits & Rules:", fontWeight = FontWeight.SemiBold, color = Color(0xFFFBBF24))
+                    Text(guide.limitAndRule)
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+            }
+        }
+
+        if (showLanguageDialog) {
+            AlertDialog(
+                onDismissRequest = { showLanguageDialog = false },
+                title = { Text("Select Language (10 Global + Hinglish)") },
+                text = {
+                    LazyColumn(modifier = Modifier.height(340.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(LocaleAndGuideManager.allLanguages) { opt ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    selectedLangTag = opt.tag
+                                    container.snapshotStore.setSelectedLanguageTag(opt.tag)
+                                    showLanguageDialog = false
+                                },
+                                colors = CardDefaults.cardColors(containerColor = if (selectedLangTag == opt.tag) Color(0xFF1E293B) else Color(0xFF161A20))
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Text(opt.nativeLabel, fontWeight = FontWeight.Bold)
+                                    Text(opt.englishLabel + if (opt.isRtl) " (RTL)" else "", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showLanguageDialog = false }) { Text("Close") } }
+            )
+        }
+
+        if (showQuickAddDialog) {
+            val allModules = remember { listOf("EXPENSE", "INCOME", "BILL", "UDHAR", "MEDICINE", "FUEL", "ATTENDANCE", "UTILITY", "VOUCHER", "EMI", "GULLAK", "ID_CARD") }
+            val payModes = remember { listOf("UPI", "BANK", "CASH", "CARD") }
+            var entryType by remember { mutableStateOf("EXPENSE") }
+            var payMode by remember { mutableStateOf("UPI") }
+            var titleInput by remember { mutableStateOf("") }
+            var amountInput by remember { mutableStateOf("") }
+            var expiryDaysInput by remember { mutableStateOf("") }
+            var itemBreakdownInput by remember { mutableStateOf("") }
+            var isTaxDeductible by remember { mutableStateOf(false) }
+
+            AlertDialog(
+                onDismissRequest = { showQuickAddDialog = false },
+                title = { Text(ui.addEntry) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            allModules.forEach { mod ->
+                                FilterChip(selected = entryType == mod, onClick = { entryType = mod }, label = { Text(mod) })
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            payModes.forEach { pm ->
+                                FilterChip(selected = payMode == pm, onClick = { payMode = pm }, label = { Text(pm) })
+                            }
+                        }
+                        OutlinedTextField(value = titleInput, onValueChange = { titleInput = it }, label = { Text("Title / Merchant / Person") }, singleLine = true)
+                        OutlinedTextField(value = amountInput, onValueChange = { amountInput = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text("Amount (INR)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                        OutlinedTextField(value = expiryDaysInput, onValueChange = { expiryDaysInput = it.filter { ch -> ch.isDigit() } }, label = { Text("Expiry / Due in Days (Optional)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                        OutlinedTextField(value = itemBreakdownInput, onValueChange = { itemBreakdownInput = it }, label = { Text("Order Items (e.g. Shoes:1250, Socks:250)") }, singleLine = true)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = isTaxDeductible, onCheckedChange = { isTaxDeductible = it })
+                            Text("Tax-Deductible / Reimbursement", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        val amt = amountInput.toDoubleOrNull() ?: 0.0
+                        val expDays = expiryDaysInput.toLongOrNull()
+                        val expTs = expDays?.let { System.currentTimeMillis() + it * 24L * 60 * 60 * 1000 }
+                        val parsedItems = itemBreakdownInput.split(",").mapNotNull { token ->
+                            val parts = token.split(":")
+                            if (parts.size == 2) {
+                                val p = parts[1].trim().toDoubleOrNull()
+                                if (p != null) OrderItemEntity(parentRecordId = 0L, itemName = parts[0].trim(), unitPrice = p) else null
+                            } else null
+                        }
+                        scope.launch {
+                            // Partial refund matcher: if negative or refund keyword, match active order item
+                            if (titleInput.lowercase().contains("refund") && amt > 0.0) {
+                                val matched = container.dao.findMatchingOrderItemsForRefund(amt)
+                                matched.firstOrNull()?.let { container.dao.updateOrderItemStatus(it.id, "REFUNDED") }
+                            }
+                            container.dao.insertRecordWithAtomicSummary(
+                                record = RecordEntity(
+                                    moduleType = entryType,
+                                    title = titleInput.trim().ifBlank { entryType },
+                                    merchantOrPerson = "Ledger Entry",
+                                    amount = amt,
+                                    paymentMode = payMode,
+                                    expiryOrDueTimestamp = expTs,
+                                    isTaxDeductible = isTaxDeductible,
+                                    status = if (entryType == "UDHAR") "PENDING_UDHAR" else "SETTLED"
+                                ),
+                                items = parsedItems
+                            )
+                            showQuickAddDialog = false
+                        }
+                    }) { Text("Save") }
+                },
+                dismissButton = { TextButton(onClick = { showQuickAddDialog = false }) { Text("Cancel") } }
+            )
+        }
+
+        if (showPostGalleryDeleteDialog) {
+            AlertDialog(
+                onDismissRequest = { showPostGalleryDeleteDialog = false },
+                title = { Text("Encrypted Copy Saved") },
+                text = { Text("Your file is locked inside private AES-256 storage. You may now delete the unencrypted original copy from your Gallery.") },
+                confirmButton = { Button(onClick = { showPostGalleryDeleteDialog = false }) { Text("OK") } }
+            )
+        }
     }
 }
 
 @Composable
 private fun HomeTabScreen(
-    padding: PaddingValues, langTag: String, summary: MonthlySummaryEntity, records: List<RecordEntity>,
-    onPickBillPhoto: () -> Unit, onQuickAddEntry: () -> Unit, onShowGuide: (String) -> Unit
+    padding: PaddingValues,
+    ui: com.lifeos.vault.ui.guide.UiStrings,
+    summary: MonthlySummaryEntity,
+    records: List<RecordEntity>,
+    expiringCount: Int,
+    onPickBillPhoto: () -> Unit,
+    onQuickAddEntry: () -> Unit,
+    onAskAi: suspend (String) -> String,
+    onShareRecord: (RecordEntity) -> Unit,
+    onShowGuide: (String) -> Unit
 ) {
-    val isHindi = langTag == "hi"
-    val isHinglish = langTag == "hi-Latn"
+    val scope = rememberCoroutineScope()
     val timeFmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
+    var aiQuestion by remember { mutableStateOf("") }
+    var aiAnswer by remember { mutableStateOf("") }
 
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF161A20))) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(if (isHindi) "इस महीने का सारांश (${summary.yearMonth})" else "This Month (${summary.yearMonth})", style = MaterialTheme.typography.labelLarge, color = Color(0xFF94A3B8))
+                    Text("${ui.thisMonth} (${summary.yearMonth})", style = MaterialTheme.typography.labelLarge, color = Color(0xFF94A3B8))
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(if (isHindi) "खर्च: ₹${summary.totalSpend.toInt()} • आय: ₹${summary.totalIncome.toInt()}" else "Spend: ₹${summary.totalSpend.toInt()} • Income: ₹${summary.totalIncome.toInt()}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("${ui.spend}: ₹${summary.totalSpend.toInt()} • ${ui.income}: ₹${summary.totalIncome.toInt()}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = when {
-                            isHindi -> "नकद: ₹${summary.cashBalance.toInt()} | बकाया उधार: ₹${summary.pendingUdhar.toInt()}"
-                            isHinglish -> "Cash: ₹${summary.cashBalance.toInt()} | Pending Udhar: ₹${summary.pendingUdhar.toInt()}"
-                            else -> "Cash: ₹${summary.cashBalance.toInt()} | Pending Credit: ₹${summary.pendingUdhar.toInt()}"
-                        },
-                        style = MaterialTheme.typography.bodyMedium, color = Color(0xFF34D399)
-                    )
+                    Text("${ui.cash}: ₹${summary.cashBalance.toInt()} | ${ui.credit}: ₹${summary.pendingUdhar.toInt()}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF34D399))
+                    if (expiringCount > 0) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text("${ui.expiringSoon}: $expiringCount", style = MaterialTheme.typography.labelMedium, color = Color(0xFFFBBF24))
+                    }
                 }
             }
         }
         item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onPickBillPhoto, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.PhotoLibrary, null); Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isHindi) "बिल स्कैन" else "Scan Photo")
+                    Icon(Icons.Rounded.PhotoLibrary, null); Spacer(modifier = Modifier.width(6.dp)); Text(ui.scanPhoto)
                 }
                 IconButton(onClick = { onShowGuide("photo_import") }) { Icon(Icons.Rounded.HelpOutline, "Help") }
                 OutlinedButton(onClick = onQuickAddEntry, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.Add, null); Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isHindi) "एंट्री जोड़ें" else "Add Entry")
+                    Icon(Icons.Rounded.Add, null); Spacer(modifier = Modifier.width(6.dp)); Text(ui.addEntry)
                 }
             }
         }
         item {
-            Text(if (isHindi) "हालिया एन्क्रिप्टेड रिकॉर्ड (${records.size})" else "Recent Encrypted Records (${records.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFF94A3B8))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = aiQuestion,
+                    onValueChange = { aiQuestion = it },
+                    placeholder = { Text(ui.askLedgerHint, style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true
+                )
+                Button(onClick = { scope.launch { aiAnswer = onAskAi(aiQuestion) } }) {
+                    Icon(Icons.Rounded.Search, null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(ui.askBtn)
+                }
+            }
+            if (aiAnswer.isNotBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))) {
+                    Text(aiAnswer, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, color = Color(0xFF38BDF8))
+                }
+            }
+        }
+        item {
+            Text("${ui.recentRecords} (${records.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFF94A3B8))
         }
         items(records) { rec ->
             Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF161A20))) {
-                Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(rec.title, fontWeight = FontWeight.SemiBold)
-                        Text("${rec.moduleType} • ${rec.status} • ${timeFmt.format(Date(rec.timestamp))}", style = MaterialTheme.typography.labelSmall, color = if (rec.status == "UNVERIFIED") Color(0xFFFBBF24) else Color(0xFF94A3B8))
+                        Text("${rec.moduleType} • ${rec.paymentMode} • ${rec.status} • ${timeFmt.format(Date(rec.timestamp))}", style = MaterialTheme.typography.labelSmall, color = if (rec.status == "UNVERIFIED") Color(0xFFFBBF24) else Color(0xFF94A3B8))
                     }
                     Text("₹${rec.amount.toInt()}", fontWeight = FontWeight.Bold, color = if (rec.moduleType == "INCOME") Color(0xFF34D399) else Color(0xFFF1F5F9))
+                    IconButton(onClick = { onShareRecord(rec) }) {
+                        Icon(Icons.Rounded.Share, "Share Reminder", modifier = Modifier.size(18.dp), tint = Color(0xFF38BDF8))
+                    }
                 }
             }
         }
@@ -528,32 +641,29 @@ private fun HomeTabScreen(
 }
 
 @Composable
-private fun VoiceGestureTabScreen(padding: PaddingValues, langTag: String, onOpenGesturePad: () -> Unit, onShowGuide: () -> Unit) {
-    val isHindi = langTag == "hi"
+private fun VoiceGestureTabScreen(padding: PaddingValues, ui: com.lifeos.vault.ui.guide.UiStrings, onOpenGesturePad: () -> Unit, onShowGuide: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (isHindi) "जेस्चर और त्वरित एंट्री पैड" else "Gesture & Quick Drop-Box Pad", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(if (isHindi) "पैड खोलें, €, #, e बनाएं या सीधे राशि लिखकर तुरंत एंट्री सेव करें।" else "Open the pad to draw €, #, or e symbols or enter quick amounts with audio confirmation.", color = Color(0xFF94A3B8))
+        Text("Lock-Screen Gesture & Write-Only Drop-Box", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Draw €, e (Expense), # (Bill), or log quick entries with hardware ACK beep and spoken confirmation.", color = Color(0xFF94A3B8))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onOpenGesturePad) { Text(if (isHindi) "जेस्चर पैड खोलें" else "Open Gesture Pad") }
-            OutlinedButton(onClick = onShowGuide) { Text(if (isHindi) "नियम देखें" else "View Rules") }
+            Button(onClick = onOpenGesturePad) { Text(ui.gesture) }
+            OutlinedButton(onClick = onShowGuide) { Text("Rules") }
         }
     }
 }
 
 @Composable
-private fun VaultTabScreen(padding: PaddingValues, langTag: String, records: List<RecordEntity>, onImportPhoto: () -> Unit, onExport: (ExportFormat) -> Unit) {
-    val isHindi = langTag == "hi"
+private fun VaultTabScreen(padding: PaddingValues, ui: com.lifeos.vault.ui.guide.UiStrings, records: List<RecordEntity>, onImportPhoto: () -> Unit, onExport: (ExportFormat) -> Unit) {
     val mediaRecords = records.filter { it.encryptedFilePath != null }
     LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text(if (isHindi) "एन्क्रिप्टेड बिल और दस्तावेज़ तिजोरी" else "Encrypted Bills & Document Vault", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(ui.vault, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onImportPhoto) { Text(if (isHindi) "फ़ोटो स्कैन करें" else "Scan & Lock File") }
-                OutlinedButton(onClick = { onExport(ExportFormat.PDF) }) { Text("Export PDF") }
+                Button(onClick = onImportPhoto) { Text(ui.scanPhoto) }
+                OutlinedButton(onClick = { onExport(ExportFormat.PDF) }) { Text("PDF") }
             }
         }
-        item { Text(if (isHindi) "सुरक्षित फ़ाइलें: ${mediaRecords.size}" else "Stored Encrypted Files: ${mediaRecords.size}", color = Color(0xFF34D399)) }
         items(mediaRecords) { item ->
             Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF161A20))) {
                 Column(modifier = Modifier.padding(14.dp)) {
@@ -567,17 +677,23 @@ private fun VaultTabScreen(padding: PaddingValues, langTag: String, records: Lis
 
 @Composable
 private fun SettingsAndSecurityTabScreen(
-    padding: PaddingValues, langTag: String, appLockEnabled: Boolean, cryptoLabel: String,
-    onToggleAppLock: (Boolean) -> Unit, onOpenLanguagePicker: () -> Unit, onExport: (ExportFormat) -> Unit, onShowGuide: (String) -> Unit
+    padding: PaddingValues,
+    ui: com.lifeos.vault.ui.guide.UiStrings,
+    appLockEnabled: Boolean,
+    cryptoLabel: String,
+    onToggleAppLock: (Boolean) -> Unit,
+    onOpenLanguagePicker: () -> Unit,
+    onExport: (ExportFormat) -> Unit,
+    onCreatePrivateBackup: () -> Unit,
+    onShowGuide: (String) -> Unit
 ) {
-    val isHindi = langTag == "hi"
     Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (isHindi) "सुरक्षा और डेटा एक्सपोर्ट" else "Security & Data Export", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(ui.settings, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF161A20))) {
             Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(if (isHindi) "ऐप लॉक (Fingerprint / PIN)" else "App Lock (Biometric / Device PIN)", fontWeight = FontWeight.SemiBold)
-                    Text(if (isHindi) "खोलते समय फोन लॉक अनिवार्य करें" else "Require device authentication on open", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
+                    Text(ui.appLockTitle, fontWeight = FontWeight.SemiBold)
+                    Text("Hardware Biometric / Device PIN", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
                 }
                 IconButton(onClick = { onShowGuide("app_lock") }) { Icon(Icons.Rounded.HelpOutline, null) }
                 Switch(checked = appLockEnabled, onCheckedChange = onToggleAppLock)
@@ -585,17 +701,21 @@ private fun SettingsAndSecurityTabScreen(
         }
         Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF161A20))) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (isHindi) "डेटा एक्सपोर्ट करें (PDF / Excel / Text)" else "Export Ledger Data (PDF / Excel / Text)", fontWeight = FontWeight.SemiBold)
-                Text(if (isHindi) "फ़ाइल Downloads/Wallet_Ledger_Exports में सेव होगी।" else "Saves directly to Downloads/Wallet_Ledger_Exports and opens Share Sheet.", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
+                Text(ui.exportTitle, fontWeight = FontWeight.SemiBold)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { onExport(ExportFormat.PDF) }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.PictureAsPdf, null, modifier = Modifier.size(16.dp)); Spacer(modifier = Modifier.width(4.dp)); Text("PDF") }
                     Button(onClick = { onExport(ExportFormat.EXCEL_CSV) }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(16.dp)); Spacer(modifier = Modifier.width(4.dp)); Text("Excel") }
                     OutlinedButton(onClick = { onExport(ExportFormat.TEXT) }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Description, null, modifier = Modifier.size(16.dp)); Spacer(modifier = Modifier.width(4.dp)); Text("Text") }
                 }
+                Button(onClick = onCreatePrivateBackup, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Backup, null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(ui.backupBtn)
+                }
             }
         }
         OutlinedButton(onClick = onOpenLanguagePicker, modifier = Modifier.fillMaxWidth()) {
-            Text(when (langTag) { "hi" -> "भाषा बदलें: हिन्दी (Locked)"; "hi-Latn" -> "Language: Hinglish (Locked)"; else -> "Language: Pure English (Locked)" })
+            Text(ui.languageLabel)
         }
         Text("Encryption: $cryptoLabel", style = MaterialTheme.typography.labelSmall, color = Color(0xFF34D399))
     }

@@ -16,7 +16,7 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        resourceConfigurations += listOf("en", "hi")
+        resourceConfigurations += listOf("en", "zh", "hi", "es", "ar", "fr", "bn", "pt", "in", "ur")
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
