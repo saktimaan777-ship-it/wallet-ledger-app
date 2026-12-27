@@ -539,6 +539,12 @@ private fun WalletLedgerMainShell(
                     onShareRecord = { rec -> EncryptedBackupManager.dispatchReminderShare(context, rec) }
                 )
                 4 -> SettingsAndSecurityTabScreen(
+                        initialRoute = settingsInitialRoute,
+                        routeNonce = settingsRouteNonce,
+                        onBackToHome = {
+                            settingsInitialRoute = com.lifeos.vault.ui.settings.SettingsRoute.MAIN
+                            navigateToTab(0)
+                        },
                     padding = innerPadding,
                     ui = ui,
                     appLockEnabled = appLockEnabled,
@@ -941,6 +947,9 @@ private fun VaultTabScreen(padding: PaddingValues, ui: com.lifeos.vault.ui.guide
 
 @Composable
 private fun SettingsAndSecurityTabScreen(
+    initialRoute: com.lifeos.vault.ui.settings.SettingsRoute = com.lifeos.vault.ui.settings.SettingsRoute.MAIN,
+    routeNonce: Int = 0,
+    onBackToHome: () -> Unit = {},
     padding: PaddingValues,
     ui: com.lifeos.vault.ui.guide.UiStrings,
     appLockEnabled: Boolean,
@@ -959,12 +968,9 @@ private fun SettingsAndSecurityTabScreen(
             .padding(bottom = padding.calculateBottomPadding())
     ) {
         com.lifeos.vault.ui.settings.SettingsFlowHost(
-                    initialRoute = settingsInitialRoute,
-                    routeNonce = settingsRouteNonce,
-                    onBackToHome = {
-                        settingsInitialRoute = com.lifeos.vault.ui.settings.SettingsRoute.MAIN
-                        navigateToTab(0)
-                    },
+                    initialRoute = initialRoute,
+                    routeNonce = routeNonce,
+                    onBackToHome = onBackToHome,
             appLockEnabled = appLockEnabled,
             cryptoLabel = cryptoLabel,
             onToggleAppLock = onToggleAppLock,
