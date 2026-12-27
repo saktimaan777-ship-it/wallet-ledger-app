@@ -101,7 +101,7 @@ fun SmartCaptureScreen(
                 val amount = res?.detectedAmount ?: 0.0
                 val module = res?.moduleType?.takeIf { it.isNotBlank() } ?: "BILL"
                 val status = if (res?.status == "PENDING_REFUND") "PENDING_REFUND" else "SETTLED"
-                dao.insertRecordAndUpdateSummary(
+                dao.insertRecord(
                     RecordEntity(
                         moduleType = module,
                         title = title,
@@ -163,7 +163,7 @@ fun SmartCaptureScreen(
                         val extractedText = extractDocumentText(context, uri, fileName)
                         val parsedRecords = parseTextIntoRecords(extractedText, fileName, uri.toString())
                         for (rec in parsedRecords) {
-                            dao.insertRecordAndUpdateSummary(rec)
+                            dao.insertRecord(rec)
                             importedCount++
                         }
                     }
@@ -186,7 +186,7 @@ fun SmartCaptureScreen(
                 recognizedVoiceText = spoken
                 val parsed = parseVoiceCommandToRecord(spoken)
                 scope.launch(Dispatchers.IO) {
-                    dao.insertRecordAndUpdateSummary(parsed)
+                    dao.insertRecord(parsed)
                 }
                 statusBanner = "Voice saved: ${parsed.title} • ₹${parsed.amount.toInt()} (${parsed.moduleType})"
                 Toast.makeText(context, "Voice entry saved: ₹${parsed.amount.toInt()}", Toast.LENGTH_SHORT).show()
@@ -588,7 +588,7 @@ fun SmartCaptureScreen(
                                 metadataJson = buildSourceMeta("MANUAL")
                             )
                             scope.launch(Dispatchers.IO) {
-                                dao.insertRecordAndUpdateSummary(record)
+                                dao.insertRecord(record)
                             }
                             manualTitle = ""
                             manualParty = ""
@@ -671,7 +671,7 @@ private fun extractOfficeXmlText(context: Context, uri: Uri): String {
                     val n = entry.name
                     if (n.endsWith(".xml") && (n.contains("sharedStrings") || n.contains("sheet") || n.contains("document"))) {
                         val xml = zis.bufferedReader().readText()
-                        val cleaned = xml.replace(Regex("<[^>]+>"), " ").replace(Regex("\s+"), " ").trim()
+                        val cleaned = xml.replace(Regex("""<[^>]+>"""), " ").replace(Regex("""\s+"""), " ").trim()
                         if (cleaned.isNotBlank()) sb.appendLine(cleaned)
                     }
                     entry = zis.nextEntry
@@ -684,7 +684,7 @@ private fun extractOfficeXmlText(context: Context, uri: Uri): String {
 
 private fun parseTextIntoRecords(rawText: String, fileName: String, uriStr: String): List<RecordEntity> {
     val lines = rawText.lines().map { it.trim() }.filter { it.isNotBlank() }
-    val amountRegex = Regex("(?:₹|rs\.?|inr)?\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)", RegexOption.IGNORE_CASE)
+    val amountRegex = Regex("""(?:₹|rs\.?|inr)?\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)""", RegexOption.IGNORE_CASE)
     val meta = JSONObject().apply {
         put("source", "FILE")
         put("fileName", fileName)
