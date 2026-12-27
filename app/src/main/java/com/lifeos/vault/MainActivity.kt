@@ -382,6 +382,8 @@ private fun WalletLedgerMainShell(
 
     val tabHistory = remember { mutableStateListOf<Int>() }
     var entriesFilter by remember { mutableStateOf("All") }
+        var settingsInitialRoute by remember { mutableStateOf(com.lifeos.vault.ui.settings.SettingsRoute.MAIN) }
+        var settingsRouteNonce by remember { mutableIntStateOf(0) }
     var prefillCategory by remember { mutableStateOf("EXPENSE") }
     var prefillPayMode by remember { mutableStateOf("AUTO") }
     var prefillTitle by remember { mutableStateOf("") }
@@ -503,9 +505,18 @@ private fun WalletLedgerMainShell(
                     onPickBillPhoto = { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onQuickAddEntry = { showQuickAddDialog = true },
                     onAskAi = { q -> kotlinx.coroutines.runBlocking { OfflineAiQaEngine.answerQuery(q, liveSummary ?: MonthlySummaryEntity(currentYearMonth), recentRecords, container.dao) } },
-                    onOpenScanner = { selectedTab = 2 },
-                    onOpenEntries = { selectedTab = 1 },
-                    onOpenSettings = { selectedTab = 4 }
+                    onOpenScanner = { navigateToTab(2) },
+                            onOpenEntries = { filter -> navigateToTab(1, filter) },
+                            onOpenIncomeSettings = {
+                                settingsInitialRoute = com.lifeos.vault.ui.settings.SettingsRoute.INCOME_SALARY
+                                settingsRouteNonce += 1
+                                navigateToTab(4)
+                            },
+                            onOpenCashWallet = {
+                                settingsInitialRoute = com.lifeos.vault.ui.settings.SettingsRoute.CASH_WALLET
+                                settingsRouteNonce += 1
+                                navigateToTab(4)
+                            }
                 )
                 1 -> com.lifeos.vault.ui.entries.AllSavedEntriesScreen(
                     padding = innerPadding,
@@ -948,6 +959,12 @@ private fun SettingsAndSecurityTabScreen(
             .padding(bottom = padding.calculateBottomPadding())
     ) {
         com.lifeos.vault.ui.settings.SettingsFlowHost(
+                    initialRoute = settingsInitialRoute,
+                    routeNonce = settingsRouteNonce,
+                    onBackToHome = {
+                        settingsInitialRoute = com.lifeos.vault.ui.settings.SettingsRoute.MAIN
+                        navigateToTab(0)
+                    },
             appLockEnabled = appLockEnabled,
             cryptoLabel = cryptoLabel,
             onToggleAppLock = onToggleAppLock,
