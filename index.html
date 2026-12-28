@@ -299,7 +299,7 @@
 </div>
 
 <script>
-  const TELEMETRY_URL = "https://raw.githubusercontent.com/saktimaan777-ship-it/wallet-ledger-app/live-status/FACTORY_STATUS.json";
+  const TELEMETRY_URL = "https://api.github.com/repos/saktimaan777-ship-it/wallet-ledger-app/contents/FACTORY_STATUS.json?ref=live-status";
   const POLL_MS = 10000;
   const CIRCUMFERENCE = 2 * Math.PI * 84;
 
@@ -442,7 +442,7 @@
     const livePill = document.getElementById("livePill");
     const liveText = document.getElementById("liveText");
     try {
-      const res = await fetch(`${TELEMETRY_URL}?t=${Date.now()}`, { cache: "no-store" });
+      const res = await fetch(`${TELEMETRY_URL}&t=${Date.now()}`, { cache: "no-store", headers: { "Accept": "application/vnd.github.raw" } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       latestData = data;
