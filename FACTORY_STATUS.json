@@ -1,0 +1,82 @@
+{
+  "updated_at": "2026-12-29 12:31:18 AM",
+  "repo": "saktimaan777-ship-it/wallet-ledger-app",
+  "stage": "Coding",
+  "progress_percent": 1,
+  "attempt": "Chunk 2/4: Home UI, 80% swipe & Expense/Debt logic...",
+  "max_attempts": 10,
+  "latest_apk": "",
+  "details": 24,
+  "stages_pipeline": [
+    {
+      "name": "Watching",
+      "pct": 0
+    },
+    {
+      "name": "Coding",
+      "pct": 40
+    },
+    {
+      "name": "GitHub Build",
+      "pct": 75
+    },
+    {
+      "name": "Auto-Fixing Error",
+      "pct": 88
+    },
+    {
+      "name": "COMPLETED",
+      "pct": 100
+    }
+  ],
+  "recent_builds": [],
+  "api_keys": {
+    "total": 5,
+    "active": 1,
+    "ready": 4,
+    "exhausted": 0,
+    "current_slot": "Key 4",
+    "keys": [
+      {
+        "slot": "Key 1",
+        "mask": "AQ.Ab8RN...OdXw",
+        "status": "READY",
+        "calls": 0,
+        "updated_at": "12:26 AM",
+        "note": ""
+      },
+      {
+        "slot": "Key 2",
+        "mask": "AQ.Ab8RN...eFRw",
+        "status": "READY",
+        "calls": 0,
+        "updated_at": "12:27 AM",
+        "note": ""
+      },
+      {
+        "slot": "Key 3",
+        "mask": "AQ.Ab8RN...w5jQ",
+        "status": "READY",
+        "calls": 1,
+        "updated_at": "12:29 AM",
+        "note": "OK (3.5-flash-lite)"
+      },
+      {
+        "slot": "Key 4",
+        "mask": "AQ.Ab8RN...45Ow",
+        "status": "ACTIVE",
+        "calls": 1,
+        "updated_at": "12:17 AM",
+        "note": ""
+      },
+      {
+        "slot": "Key 5",
+        "mask": "AQ.Ab8RN...iYIw",
+        "status": "READY",
+        "calls": 0,
+        "updated_at": "12:20 AM",
+        "note": ""
+      }
+    ]
+  }
+}
